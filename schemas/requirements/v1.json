@@ -367,16 +367,60 @@
       "type": "object",
       "required": [
         "protocol",
-        "events",
         "intents",
-        "filter"
+        "rules"
       ],
       "properties": {
         "protocol": {
           "description": "Gateway event protocol version the bot accepts on its gateway-events route.",
           "const": 1
         },
+        "intents": {
+          "description": "Gateway intents bitfield used in IDENTIFY.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "rules": {
+          "description": "Filter rules in evaluation order (gateway filter rules v1). Names are unique and expressions follow the CEL profile (deployer checks).",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/gateway-rule"
+          }
+        },
+        "tracking": {
+          "description": "State the forwarder keeps for the rules (gateway filter rules v1 §5).",
+          "type": "object",
+          "properties": {
+            "threads": {
+              "$ref": "#/$defs/gateway-tracking-days"
+            },
+            "dmChannels": {
+              "$ref": "#/$defs/gateway-tracking-days"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "gateway-rule": {
+      "type": "object",
+      "required": [
+        "name",
+        "events",
+        "when"
+      ],
+      "properties": {
+        "name": {
+          "description": "Rule name, sent to the bot as reason.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+        },
         "events": {
+          "description": "Event types the rule applies to (gateway protocol v1 §2).",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
@@ -390,34 +434,26 @@
             ]
           }
         },
-        "intents": {
-          "description": "Gateway intents bitfield used in IDENTIFY.",
+        "when": {
+          "description": "CEL expression in the profile of gateway filter rules v1 §3; at most 2048 UTF-8 bytes (deployer check).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        }
+      },
+      "additionalProperties": false
+    },
+    "gateway-tracking-days": {
+      "type": "object",
+      "required": [
+        "days"
+      ],
+      "properties": {
+        "days": {
+          "description": "Keep each entry at least this many days after its last event.",
           "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
-        },
-        "filter": {
-          "type": "object",
-          "required": [
-            "reasons"
-          ],
-          "properties": {
-            "reasons": {
-              "description": "Forwarding reasons (gateway protocol v1 §2) the bot wants.",
-              "type": "array",
-              "minItems": 1,
-              "uniqueItems": true,
-              "items": {
-                "enum": [
-                  "mention",
-                  "reply",
-                  "thread",
-                  "dm"
-                ]
-              }
-            }
-          },
-          "additionalProperties": false
+          "minimum": 1,
+          "maximum": 365
         }
       },
       "additionalProperties": false

@@ -70,21 +70,50 @@
   },
   "gateway": {
     "protocol": 1,
-    "events": [
-      "MESSAGE_CREATE",
-      "MESSAGE_UPDATE",
-      "MESSAGE_DELETE",
-      "MESSAGE_DELETE_BULK",
-      "THREAD_DELETE"
-    ],
     "intents": 37377,
-    "filter": {
-      "reasons": [
-        "mention",
-        "reply",
-        "thread",
-        "dm"
-      ]
+    "rules": [
+      {
+        "name": "mention",
+        "events": [
+          "MESSAGE_CREATE"
+        ],
+        "when": "has(d.guild_id) && ((has(d.mentions) && d.mentions.exists(m, m.id == bot.user_id)) || (has(d.mention_roles) && d.mention_roles.exists(r, r in bot.role_ids)))"
+      },
+      {
+        "name": "reply",
+        "events": [
+          "MESSAGE_CREATE"
+        ],
+        "when": "has(d.guild_id) && d.type == 19 && has(d.referenced_message) && d.referenced_message != null && d.referenced_message.author.id == bot.user_id && (!has(d.message_reference) || !has(d.message_reference.type) || d.message_reference.type == 0)"
+      },
+      {
+        "name": "thread",
+        "events": [
+          "MESSAGE_CREATE",
+          "MESSAGE_UPDATE",
+          "MESSAGE_DELETE",
+          "MESSAGE_DELETE_BULK",
+          "THREAD_DELETE"
+        ],
+        "when": "t == \"THREAD_DELETE\" ? d.id in bot.threads : (d.channel_id in bot.threads && (t != \"MESSAGE_CREATE\" || (has(d.guild_id) && !bot.threads[d.channel_id].archived))) || (t in [\"MESSAGE_UPDATE\", \"MESSAGE_DELETE\"] && d.id in bot.threads)"
+      },
+      {
+        "name": "dm",
+        "events": [
+          "MESSAGE_CREATE",
+          "MESSAGE_UPDATE",
+          "MESSAGE_DELETE"
+        ],
+        "when": "!has(d.guild_id) && (t == \"MESSAGE_CREATE\" || d.channel_id in bot.dm_channels)"
+      }
+    ],
+    "tracking": {
+      "threads": {
+        "days": 30
+      },
+      "dmChannels": {
+        "days": 30
+      }
     }
   },
   "discord": {
