@@ -613,6 +613,30 @@
           "why": "thread not in bot.threads"
         },
         {
+          "name": "data_not_object",
+          "t": "MESSAGE_CREATE",
+          "d": [
+            {
+              "id": "100000000000000401",
+              "channel_id": "100000000000000010",
+              "guild_id": "100000000000000030",
+              "type": 0,
+              "content": "<@100000000000000050>",
+              "author": {
+                "id": "100000000000000040",
+                "username": "test-user",
+                "bot": false
+              },
+              "mentions": [],
+              "mention_roles": [],
+              "timestamp": "2025-12-06T05:46:40.000000+00:00",
+              "edited_timestamp": null
+            }
+          ],
+          "expected": null,
+          "why": "pre-filter: d is an array, not a JSON object"
+        },
+        {
           "name": "event_type_without_rule",
           "t": "GUILD_CREATE",
           "d": {

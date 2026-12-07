@@ -62,6 +62,7 @@ const exampleCases = [
   ["forward_of_bot_message", "MESSAGE_CREATE", { ...dataOf("message_create_reply"), message_reference: { type: 1, message_id: "100000000000000099", channel_id: PARENT } }, null, "message_reference.type 1 is a forward, not a reply"],
   ["reply_to_deleted_message", "MESSAGE_CREATE", { ...dataOf("message_create_reply"), referenced_message: null }, null, "referenced_message is null"],
   ["unowned_thread_delete", "THREAD_DELETE", { id: "100000000000000022", guild_id: GUILD, parent_id: PARENT, type: 11 }, null, "thread not in bot.threads"],
+  ["data_not_object", "MESSAGE_CREATE", [message({ content: "<@100000000000000050>" })], null, "pre-filter: d is an array, not a JSON object"],
   ["event_type_without_rule", "GUILD_CREATE", { id: GUILD }, null, "pre-filter: no rule lists the event type"],
   ["untracked_dm_update", "MESSAGE_UPDATE", { id: "100000000000000404", channel_id: "100000000000000061", content: "x", edited_timestamp: "2025-12-06T05:47:00.000000+00:00" }, null, "DM channel not tracked"],
 ];
