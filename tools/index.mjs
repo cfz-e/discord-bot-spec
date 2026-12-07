@@ -7,3 +7,4 @@ export { validateRequirements, validateConfigSchema, validateManifest, MAX_REQUI
 export { readMigrations, migrationSha256, MIGRATION_FILE_RE } from "./migrations.mjs";
 export { packageLayout, migrationFileErrors, readPackageJson, directoryReader, SpecToolError } from "./package.mjs";
 export { configSchemaChecks, requirementsChecks, countPlatformFilled, permissionsBitfield, DISCORD_PERMISSION_BITS } from "./checks.mjs";
+export { checkFilterExpression, inspectFilterExpression, gatewayRulesChecks, compileGatewayRules, FILTER_LIMITS, GATEWAY_EVENT_TYPES } from "./gateway-filter.mjs";

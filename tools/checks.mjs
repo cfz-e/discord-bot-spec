@@ -1,5 +1,7 @@
 // Reference implementation of the deployer checks that JSON Schema cannot express:
-// config-schema v1 §7 and requirements v1 §4, §6, §8. No dependencies, no I/O.
+// config-schema v1 §7 and requirements v1 §4, §6, §7, §8. No I/O. The §7 rule checks use the
+// CEL parser through gateway-filter.mjs.
+import { gatewayRulesChecks } from "./gateway-filter.mjs";
 
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -116,8 +118,8 @@ export function permissionsBitfield(names = []) {
 
 /**
  * Reference implementation of the requirements v1 deployer checks (§4 migration names, §6 range
- * order, §8 permission names) and of the cross-file check config-schema v1 §7.4. `configSchema`
- * is optional.
+ * order, §7 gateway rules, §8 permission names) and of the cross-file check config-schema v1 §7.4.
+ * `configSchema` is optional.
  */
 export function requirementsChecks(req, configSchema) {
   const errors = [];
@@ -141,6 +143,7 @@ export function requirementsChecks(req, configSchema) {
       if (!(name in DISCORD_PERMISSION_BITS)) errors.push(`unknown Discord permission ${name} in discord.install.${context}`);
     }
   }
+  if (req.gateway) errors.push(...gatewayRulesChecks(req.gateway));
   if (req.gateway && configSchema) {
     const n = countPlatformFilled(configSchema, "gateway.public_keys");
     if (n !== 1) errors.push(`gateway declared but config.schema.json has ${n} gateway.public_keys fields (need exactly 1)`);

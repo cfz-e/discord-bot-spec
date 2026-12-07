@@ -72,3 +72,13 @@ export function requirementsChecks(requirements: unknown, configSchema?: unknown
 export function countPlatformFilled(schema: unknown, value: string): number;
 export function permissionsBitfield(names?: readonly string[]): string;
 export const DISCORD_PERMISSION_BITS: Readonly<Record<string, number>>;
+
+export type { GatewayRule, BotFacts } from "./gateway-filter.mjs";
+export {
+  FILTER_LIMITS,
+  GATEWAY_EVENT_TYPES,
+  checkFilterExpression,
+  inspectFilterExpression,
+  gatewayRulesChecks,
+  compileGatewayRules,
+} from "./gateway-filter.mjs";
