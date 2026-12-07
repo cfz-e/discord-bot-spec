@@ -1,0 +1,55 @@
+name: Specification change
+description: Propose adding or changing a rule, field, value or specification.
+title: "<area>: <summary>"
+labels: ["spec-change"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English. Title: `<area>: <summary>`, where `<area>` is a commit scope from CONTRIBUTING.md
+        (for example `gateway-filter: allow string matching on message content`).
+        Never paste real tokens, Discord IDs, accounts or personal information.
+  - type: input
+    id: specification
+    attributes:
+      label: Specification and section
+      description: Name, version and section, e.g. "requirements v1 §5". Several are fine.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What a bot or deployer cannot do, or does wrong, under the current text. Concrete cases help.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: The new or changed rule, field or value. A draft of the wording or schema is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: What changes for bots and for deployers
+      description: What each side would have to change. Write "nothing" for a side that is not affected.
+    validations:
+      required: true
+  - type: dropdown
+    id: compatibility
+    attributes:
+      label: Compatibility
+      options:
+        - Changes a Draft without breaking existing bots or deployers
+        - Breaking change to a Draft
+        - Needs a new version of a released specification
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways to solve the problem, and why the proposal is better.

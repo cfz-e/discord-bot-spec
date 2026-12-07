@@ -84,7 +84,7 @@ npm test
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) (commit messages, pull requests, versioning rules).
+See [CONTRIBUTING.md](CONTRIBUTING.md) (commit messages, pull requests, issues, versioning rules). AI coding agents follow [AGENTS.md](AGENTS.md), which makes those rules mandatory for them.
 
 ## License
 

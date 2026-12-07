@@ -1,0 +1,48 @@
+name: Defect
+description: A contradiction, an ambiguous section, a schema or example that disagrees with the text, a wrong test vector, or a bug in tools/.
+title: "<area>: <summary>"
+labels: ["defect"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English. Title: `<area>: <summary>`, where `<area>` is a commit scope from CONTRIBUTING.md
+        (for example `tools: check rejects a valid tarball`).
+        Never paste real tokens, Discord IDs, accounts or personal information; replace them with obviously fake values.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of defect
+      options:
+        - Two documents contradict each other
+        - A section can be read in more than one way
+        - A schema accepts what the text forbids, or rejects what it allows
+        - An example or test vector is wrong
+        - A bug in tools/ (generate, check, validators)
+    validations:
+      required: true
+  - type: input
+    id: specification
+    attributes:
+      label: Where
+      description: Specification, version and section, or the file in tools/, e.g. "gateway-protocol v1 §3" or "tools/check.mjs".
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What is wrong
+      description: Quote the conflicting or ambiguous text. For an ambiguity, write down each reading.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: For schemas, examples, vectors and tools, the smallest document or command that shows the problem, and what you expected.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Commit or release
+      description: The commit or release of this repository you looked at.
