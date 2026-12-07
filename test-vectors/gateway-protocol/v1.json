@@ -316,6 +316,179 @@
       "timestamp": "1765000000",
       "signature": "6ba5af85ac2f29173d4139fee676dd4b15d252bc5c68266978a7fbf41bf9f272ac5c90d52b58394af96136ca89f487be0330cbe6c56ce50207bf13d8e4be4500",
       "expected_event_id": "100000000000000001:MESSAGE_DELETE:100000000000000301"
+    },
+    {
+      "name": "guild_member_add",
+      "note": "Session-based id (§3): first 16 hex characters of sha256hex(session_id) and the dispatch seq. session_id is an input of the forwarder, not part of the envelope.",
+      "type": "GUILD_MEMBER_ADD",
+      "session_id": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:GUILD_MEMBER_ADD:a1bf4dc2c0cea821:43",
+        "app_id": "100000000000000001",
+        "type": "GUILD_MEMBER_ADD",
+        "reason": "join",
+        "seq": 43,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "guild_id": "100000000000000030",
+          "user": {
+            "id": "100000000000000040",
+            "username": "test-user",
+            "global_name": null,
+            "avatar": null,
+            "discriminator": "0",
+            "bot": false
+          },
+          "nick": null,
+          "avatar": null,
+          "roles": [],
+          "joined_at": "2025-12-06T05:40:00.000000+00:00",
+          "premium_since": null,
+          "deaf": false,
+          "mute": false,
+          "flags": 0,
+          "pending": false
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:GUILD_MEMBER_ADD:a1bf4dc2c0cea821:43\",\"app_id\":\"100000000000000001\",\"type\":\"GUILD_MEMBER_ADD\",\"reason\":\"join\",\"seq\":43,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"guild_id\":\"100000000000000030\",\"user\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"global_name\":null,\"avatar\":null,\"discriminator\":\"0\",\"bot\":false},\"nick\":null,\"avatar\":null,\"roles\":[],\"joined_at\":\"2025-12-06T05:40:00.000000+00:00\",\"premium_since\":null,\"deaf\":false,\"mute\":false,\"flags\":0,\"pending\":false}}",
+      "timestamp": "1765000000",
+      "signature": "c3fd0a56dbe4a6abcae7a3c0477b95275c6e368f7439396c715845fbab7e881842405b8726f8255d409a7a53b5e8808930bfbf5343872b9422ffd0f2ad3e7c07",
+      "expected_event_id": "100000000000000001:GUILD_MEMBER_ADD:a1bf4dc2c0cea821:43"
+    },
+    {
+      "name": "message_reaction_add",
+      "type": "MESSAGE_REACTION_ADD",
+      "session_id": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_REACTION_ADD:a1bf4dc2c0cea821:44",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_REACTION_ADD",
+        "reason": "reaction",
+        "seq": 44,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "user_id": "100000000000000040",
+          "channel_id": "100000000000000010",
+          "message_id": "100000000000000501",
+          "guild_id": "100000000000000030",
+          "member": {
+            "user": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "global_name": null,
+              "avatar": null,
+              "discriminator": "0",
+              "bot": false
+            },
+            "nick": null,
+            "avatar": null,
+            "roles": [],
+            "joined_at": "2025-12-06T05:40:00.000000+00:00",
+            "premium_since": null,
+            "deaf": false,
+            "mute": false,
+            "flags": 0,
+            "pending": false
+          },
+          "emoji": {
+            "id": null,
+            "name": "👍"
+          },
+          "message_author_id": "100000000000000050",
+          "burst": false,
+          "burst_colors": [],
+          "type": 0
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_REACTION_ADD:a1bf4dc2c0cea821:44\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_REACTION_ADD\",\"reason\":\"reaction\",\"seq\":44,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"user_id\":\"100000000000000040\",\"channel_id\":\"100000000000000010\",\"message_id\":\"100000000000000501\",\"guild_id\":\"100000000000000030\",\"member\":{\"user\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"global_name\":null,\"avatar\":null,\"discriminator\":\"0\",\"bot\":false},\"nick\":null,\"avatar\":null,\"roles\":[],\"joined_at\":\"2025-12-06T05:40:00.000000+00:00\",\"premium_since\":null,\"deaf\":false,\"mute\":false,\"flags\":0,\"pending\":false},\"emoji\":{\"id\":null,\"name\":\"👍\"},\"message_author_id\":\"100000000000000050\",\"burst\":false,\"burst_colors\":[],\"type\":0}}",
+      "timestamp": "1765000000",
+      "signature": "21d835b452f20735d0562c9e903fb44f41cbe2ba60c89027de51feb69334fd78db44f2b6f613f21c4230dca10d9c21f7cee87c6f643d97493cb975a22dcea003",
+      "expected_event_id": "100000000000000001:MESSAGE_REACTION_ADD:a1bf4dc2c0cea821:44"
+    },
+    {
+      "name": "message_reaction_remove",
+      "note": "MESSAGE_REACTION_REMOVE has no member and no message_author_id.",
+      "type": "MESSAGE_REACTION_REMOVE",
+      "session_id": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_REACTION_REMOVE:a1bf4dc2c0cea821:45",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_REACTION_REMOVE",
+        "reason": "reaction",
+        "seq": 45,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "user_id": "100000000000000040",
+          "channel_id": "100000000000000010",
+          "message_id": "100000000000000501",
+          "guild_id": "100000000000000030",
+          "emoji": {
+            "id": null,
+            "name": "👍"
+          },
+          "burst": false,
+          "type": 0
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_REACTION_REMOVE:a1bf4dc2c0cea821:45\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_REACTION_REMOVE\",\"reason\":\"reaction\",\"seq\":45,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"user_id\":\"100000000000000040\",\"channel_id\":\"100000000000000010\",\"message_id\":\"100000000000000501\",\"guild_id\":\"100000000000000030\",\"emoji\":{\"id\":null,\"name\":\"👍\"},\"burst\":false,\"type\":0}}",
+      "timestamp": "1765000000",
+      "signature": "7ab0d710f9ad4756a9ba265fc58c1eb4fb1c1917a10dcec9bb7eb9c369e61f0d3fcdbf7b980f6fcd6d22e9d872915fdd3c3152b965c52f5b09263c1bc3954101",
+      "expected_event_id": "100000000000000001:MESSAGE_REACTION_REMOVE:a1bf4dc2c0cea821:45"
+    },
+    {
+      "name": "message_reaction_add_again",
+      "note": "The same user adds the same reaction again after removing it: same data as message_reaction_add, another seq, so another id (not a duplicate).",
+      "type": "MESSAGE_REACTION_ADD",
+      "session_id": "0f1e2d3c4b5a69788796a5b4c3d2e1f0",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_REACTION_ADD:a1bf4dc2c0cea821:46",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_REACTION_ADD",
+        "reason": "reaction",
+        "seq": 46,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "user_id": "100000000000000040",
+          "channel_id": "100000000000000010",
+          "message_id": "100000000000000501",
+          "guild_id": "100000000000000030",
+          "member": {
+            "user": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "global_name": null,
+              "avatar": null,
+              "discriminator": "0",
+              "bot": false
+            },
+            "nick": null,
+            "avatar": null,
+            "roles": [],
+            "joined_at": "2025-12-06T05:40:00.000000+00:00",
+            "premium_since": null,
+            "deaf": false,
+            "mute": false,
+            "flags": 0,
+            "pending": false
+          },
+          "emoji": {
+            "id": null,
+            "name": "👍"
+          },
+          "message_author_id": "100000000000000050",
+          "burst": false,
+          "burst_colors": [],
+          "type": 0
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_REACTION_ADD:a1bf4dc2c0cea821:46\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_REACTION_ADD\",\"reason\":\"reaction\",\"seq\":46,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"user_id\":\"100000000000000040\",\"channel_id\":\"100000000000000010\",\"message_id\":\"100000000000000501\",\"guild_id\":\"100000000000000030\",\"member\":{\"user\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"global_name\":null,\"avatar\":null,\"discriminator\":\"0\",\"bot\":false},\"nick\":null,\"avatar\":null,\"roles\":[],\"joined_at\":\"2025-12-06T05:40:00.000000+00:00\",\"premium_since\":null,\"deaf\":false,\"mute\":false,\"flags\":0,\"pending\":false},\"emoji\":{\"id\":null,\"name\":\"👍\"},\"message_author_id\":\"100000000000000050\",\"burst\":false,\"burst_colors\":[],\"type\":0}}",
+      "timestamp": "1765000000",
+      "signature": "11da9625d3232989fa1b2aabd420e11b22e28ba07fea82f220108cfece6a0eaa0ca9741747bb884c525e953c21bb7154504fdbd27ec1ab071e0e720e9077390c",
+      "expected_event_id": "100000000000000001:MESSAGE_REACTION_ADD:a1bf4dc2c0cea821:46"
     }
   ],
   "verify_cases": [

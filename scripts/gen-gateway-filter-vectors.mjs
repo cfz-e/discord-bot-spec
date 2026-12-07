@@ -78,7 +78,27 @@ const fallThroughCases = [
   ["error_then_no_match", "MESSAGE_CREATE", message({ content: "ping" }), null, "no rule yields true"],
 ];
 
-const tooLong = `${"true && ".repeat(256)}true`;
+// Member and reaction events (gateway protocol v1 §2). No pre-filter applies to them: the rules
+// exclude the bot's own reactions themselves. MESSAGE_REACTION_REMOVE has no message_author_id.
+const memberReactionRules = [
+  { name: "join", events: ["GUILD_MEMBER_ADD"], when: "true" },
+  { name: "reaction-add", events: ["MESSAGE_REACTION_ADD"], when: "has(d.guild_id) && d.user_id != bot.user_id && has(d.message_author_id) && d.message_author_id == bot.user_id" },
+  { name: "reaction-remove", events: ["MESSAGE_REACTION_REMOVE"], when: "has(d.guild_id) && d.user_id != bot.user_id" },
+];
+const reactionAdd = dataOf("message_reaction_add");
+const reactionRemove = dataOf("message_reaction_remove");
+const memberReactionCases = [
+  ["member_join", "GUILD_MEMBER_ADD", dataOf("guild_member_add"), "join", "every member join"],
+  ["reaction_on_bot_message", "MESSAGE_REACTION_ADD", reactionAdd, "reaction-add", "a user reacts to a message the bot sent"],
+  ["own_reaction", "MESSAGE_REACTION_ADD", { ...reactionAdd, user_id: BOT }, null, "the rule excludes the bot's own reaction (there is no pre-filter for reactions)"],
+  ["reaction_on_other_message", "MESSAGE_REACTION_ADD", { ...reactionAdd, message_author_id: USER }, null, "the message was not sent by the bot"],
+  ["reaction_without_message_author_id", "MESSAGE_REACTION_ADD", (() => { const d = structuredClone(reactionAdd); delete d.message_author_id; return d; })(), null, "message_author_id is optional; has() guards it"],
+  ["dm_reaction", "MESSAGE_REACTION_ADD", (() => { const d = structuredClone(reactionAdd); delete d.guild_id; delete d.member; return d; })(), null, "reaction in a DM (no guild_id)"],
+  ["reaction_removed", "MESSAGE_REACTION_REMOVE", reactionRemove, "reaction-remove", "removal carries no message_author_id, so the rule cannot test the message author"],
+  ["own_reaction_removed", "MESSAGE_REACTION_REMOVE", { ...reactionRemove, user_id: BOT }, null, "the rule excludes the bot's own removal"],
+];
+
+const tooLong =`${"true && ".repeat(256)}true`;
 const expressions = {
   valid: [
     "true",
@@ -118,6 +138,7 @@ const vectors = {
   rule_sets: [
     { name: "example", description: "The rules of examples/requirements.json", rules: example.gateway.rules, cases: exampleCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
     { name: "fall-through", description: "Errors and non-boolean results do not match (§2 step 3)", rules: fallThroughRules, cases: fallThroughCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
+    { name: "member-and-reaction", description: "Member join and reaction events; the rules exclude the bot's own reactions", rules: memberReactionRules, cases: memberReactionCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
   ],
   expressions: {
     valid: expressions.valid,

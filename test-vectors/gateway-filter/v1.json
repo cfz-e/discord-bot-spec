@@ -714,6 +714,271 @@
           "why": "no rule yields true"
         }
       ]
+    },
+    {
+      "name": "member-and-reaction",
+      "description": "Member join and reaction events; the rules exclude the bot's own reactions",
+      "rules": [
+        {
+          "name": "join",
+          "events": [
+            "GUILD_MEMBER_ADD"
+          ],
+          "when": "true"
+        },
+        {
+          "name": "reaction-add",
+          "events": [
+            "MESSAGE_REACTION_ADD"
+          ],
+          "when": "has(d.guild_id) && d.user_id != bot.user_id && has(d.message_author_id) && d.message_author_id == bot.user_id"
+        },
+        {
+          "name": "reaction-remove",
+          "events": [
+            "MESSAGE_REACTION_REMOVE"
+          ],
+          "when": "has(d.guild_id) && d.user_id != bot.user_id"
+        }
+      ],
+      "cases": [
+        {
+          "name": "member_join",
+          "t": "GUILD_MEMBER_ADD",
+          "d": {
+            "guild_id": "100000000000000030",
+            "user": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "global_name": null,
+              "avatar": null,
+              "discriminator": "0",
+              "bot": false
+            },
+            "nick": null,
+            "avatar": null,
+            "roles": [],
+            "joined_at": "2025-12-06T05:40:00.000000+00:00",
+            "premium_since": null,
+            "deaf": false,
+            "mute": false,
+            "flags": 0,
+            "pending": false
+          },
+          "expected": "join",
+          "why": "every member join"
+        },
+        {
+          "name": "reaction_on_bot_message",
+          "t": "MESSAGE_REACTION_ADD",
+          "d": {
+            "user_id": "100000000000000040",
+            "channel_id": "100000000000000010",
+            "message_id": "100000000000000501",
+            "guild_id": "100000000000000030",
+            "member": {
+              "user": {
+                "id": "100000000000000040",
+                "username": "test-user",
+                "global_name": null,
+                "avatar": null,
+                "discriminator": "0",
+                "bot": false
+              },
+              "nick": null,
+              "avatar": null,
+              "roles": [],
+              "joined_at": "2025-12-06T05:40:00.000000+00:00",
+              "premium_since": null,
+              "deaf": false,
+              "mute": false,
+              "flags": 0,
+              "pending": false
+            },
+            "emoji": {
+              "id": null,
+              "name": "👍"
+            },
+            "message_author_id": "100000000000000050",
+            "burst": false,
+            "burst_colors": [],
+            "type": 0
+          },
+          "expected": "reaction-add",
+          "why": "a user reacts to a message the bot sent"
+        },
+        {
+          "name": "own_reaction",
+          "t": "MESSAGE_REACTION_ADD",
+          "d": {
+            "user_id": "100000000000000050",
+            "channel_id": "100000000000000010",
+            "message_id": "100000000000000501",
+            "guild_id": "100000000000000030",
+            "member": {
+              "user": {
+                "id": "100000000000000040",
+                "username": "test-user",
+                "global_name": null,
+                "avatar": null,
+                "discriminator": "0",
+                "bot": false
+              },
+              "nick": null,
+              "avatar": null,
+              "roles": [],
+              "joined_at": "2025-12-06T05:40:00.000000+00:00",
+              "premium_since": null,
+              "deaf": false,
+              "mute": false,
+              "flags": 0,
+              "pending": false
+            },
+            "emoji": {
+              "id": null,
+              "name": "👍"
+            },
+            "message_author_id": "100000000000000050",
+            "burst": false,
+            "burst_colors": [],
+            "type": 0
+          },
+          "expected": null,
+          "why": "the rule excludes the bot's own reaction (there is no pre-filter for reactions)"
+        },
+        {
+          "name": "reaction_on_other_message",
+          "t": "MESSAGE_REACTION_ADD",
+          "d": {
+            "user_id": "100000000000000040",
+            "channel_id": "100000000000000010",
+            "message_id": "100000000000000501",
+            "guild_id": "100000000000000030",
+            "member": {
+              "user": {
+                "id": "100000000000000040",
+                "username": "test-user",
+                "global_name": null,
+                "avatar": null,
+                "discriminator": "0",
+                "bot": false
+              },
+              "nick": null,
+              "avatar": null,
+              "roles": [],
+              "joined_at": "2025-12-06T05:40:00.000000+00:00",
+              "premium_since": null,
+              "deaf": false,
+              "mute": false,
+              "flags": 0,
+              "pending": false
+            },
+            "emoji": {
+              "id": null,
+              "name": "👍"
+            },
+            "message_author_id": "100000000000000040",
+            "burst": false,
+            "burst_colors": [],
+            "type": 0
+          },
+          "expected": null,
+          "why": "the message was not sent by the bot"
+        },
+        {
+          "name": "reaction_without_message_author_id",
+          "t": "MESSAGE_REACTION_ADD",
+          "d": {
+            "user_id": "100000000000000040",
+            "channel_id": "100000000000000010",
+            "message_id": "100000000000000501",
+            "guild_id": "100000000000000030",
+            "member": {
+              "user": {
+                "id": "100000000000000040",
+                "username": "test-user",
+                "global_name": null,
+                "avatar": null,
+                "discriminator": "0",
+                "bot": false
+              },
+              "nick": null,
+              "avatar": null,
+              "roles": [],
+              "joined_at": "2025-12-06T05:40:00.000000+00:00",
+              "premium_since": null,
+              "deaf": false,
+              "mute": false,
+              "flags": 0,
+              "pending": false
+            },
+            "emoji": {
+              "id": null,
+              "name": "👍"
+            },
+            "burst": false,
+            "burst_colors": [],
+            "type": 0
+          },
+          "expected": null,
+          "why": "message_author_id is optional; has() guards it"
+        },
+        {
+          "name": "dm_reaction",
+          "t": "MESSAGE_REACTION_ADD",
+          "d": {
+            "user_id": "100000000000000040",
+            "channel_id": "100000000000000010",
+            "message_id": "100000000000000501",
+            "emoji": {
+              "id": null,
+              "name": "👍"
+            },
+            "message_author_id": "100000000000000050",
+            "burst": false,
+            "burst_colors": [],
+            "type": 0
+          },
+          "expected": null,
+          "why": "reaction in a DM (no guild_id)"
+        },
+        {
+          "name": "reaction_removed",
+          "t": "MESSAGE_REACTION_REMOVE",
+          "d": {
+            "user_id": "100000000000000040",
+            "channel_id": "100000000000000010",
+            "message_id": "100000000000000501",
+            "guild_id": "100000000000000030",
+            "emoji": {
+              "id": null,
+              "name": "👍"
+            },
+            "burst": false,
+            "type": 0
+          },
+          "expected": "reaction-remove",
+          "why": "removal carries no message_author_id, so the rule cannot test the message author"
+        },
+        {
+          "name": "own_reaction_removed",
+          "t": "MESSAGE_REACTION_REMOVE",
+          "d": {
+            "user_id": "100000000000000050",
+            "channel_id": "100000000000000010",
+            "message_id": "100000000000000501",
+            "guild_id": "100000000000000030",
+            "emoji": {
+              "id": null,
+              "name": "👍"
+            },
+            "burst": false,
+            "type": 0
+          },
+          "expected": null,
+          "why": "the rule excludes the bot's own removal"
+        }
+      ]
     }
   ],
   "expressions": {
