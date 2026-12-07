@@ -430,7 +430,10 @@
               "MESSAGE_UPDATE",
               "MESSAGE_DELETE",
               "MESSAGE_DELETE_BULK",
-              "THREAD_DELETE"
+              "THREAD_DELETE",
+              "GUILD_MEMBER_ADD",
+              "MESSAGE_REACTION_ADD",
+              "MESSAGE_REACTION_REMOVE"
             ]
           }
         },
