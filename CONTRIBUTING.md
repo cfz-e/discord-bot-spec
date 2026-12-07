@@ -2,15 +2,18 @@
 
 English | [繁體中文](CONTRIBUTING.zh-TW.md)
 
-Thanks for helping out. Please read this before opening a pull request. This repository holds specifications that bots and deployers implement independently, so a change here is a change to a contract: review is about meaning first, wording second.
+Thanks for helping out. Please read this before opening an issue or a pull request. This repository holds specifications that bots and deployers implement independently, so a change here is a change to a contract: review is about meaning first, wording second.
+
+The rules below apply to everyone, including AI coding agents ([AGENTS.md](AGENTS.md)).
 
 ## Workflow
 
-1. Create a branch from `main`. Do not push directly to `main`; every change goes through a pull request.
-2. Run `npm install`. This also installs the git hook that checks commit messages.
-3. Make your change and run `npm test` (validates the examples against the schemas, runs the deployer checks, verifies the test vectors).
-4. Open a pull request and fill in the template. CI must pass before it can be merged.
-5. Pull requests are squash-merged, so the pull request title becomes the commit message on `main`.
+1. For a change in meaning, open an issue first ([Issues](#issues)) unless the change is small and obvious. Wording fixes, tests and tooling can go straight to a pull request.
+2. Create a branch from `main`. Do not push directly to `main`; every change goes through a pull request.
+3. Run `npm install`. This also installs the git hook that checks commit messages.
+4. Make your change and run `npm test` (validates the examples against the schemas, runs the deployer checks, verifies the test vectors).
+5. Open a pull request and fill in the template ([Pull requests](#pull-requests)). CI must pass before it can be merged.
+6. Pull requests are squash-merged, so the pull request title becomes the commit message on `main`.
 
 ## Commit messages
 
@@ -32,7 +35,7 @@ All commits must follow [Conventional Commits 1.0.0](https://www.conventionalcom
   - `fix`: a correction that makes a Draft say what it was meant to say (a contradiction, a schema that accepts what the text forbids).
   - `docs`: wording that does not change meaning, translations, README.
   - `test`: tests and deployer checks only; `ci`, `build`, `chore` as usual.
-- Suggested scopes (not enforced): `requirements`, `config-schema`, `js-module`, `gateway-protocol` (the specification and its schema, examples and vectors together), `schemas` (several schemas at once), `examples`, `test-vectors`, `deps`.
+- Suggested scopes (not enforced): `requirements`, `config-schema`, `js-module`, `gateway-protocol`, `gateway-filter` (each: the specification and its schema, examples and vectors together), `schemas` (several schemas at once), `examples`, `test-vectors`, `tools`, `deps`.
 - Examples:
   - `feat(requirements): add queue.minAttempts`
   - `fix(config-schema): reject defaults inside secret subtrees`
@@ -44,6 +47,35 @@ This is enforced in three places:
 - **Locally:** the husky `commit-msg` hook runs [commitlint](https://commitlint.js.org/) (`commitlint.config.js`).
 - **CI:** every commit in a pull request, and the pull request title, are checked (`.github/workflows/ci.yml`).
 - **Review:** `main` only takes changes through pull requests whose checks pass.
+
+Before committing, you can check a message by hand: `printf '%s\n' "<message>" | npx --no-install commitlint`.
+
+## Pull requests
+
+- **One topic per pull request.** A pull request is squash-merged into one commit, so everything in it must fit one Conventional Commits title. Split unrelated changes (for example a new rule and a wording pass over another specification) into separate pull requests.
+- **Title:** Conventional Commits, in English, within 100 characters, exactly as for a commit message. It becomes the commit message on `main` and is checked by CI. Use `!` for a breaking change to a Draft.
+- **Description:** fill in every section of the [template](.github/pull_request_template.md), in English. Tick one box per checklist group; do not delete groups. State what changes for bots and what changes for deployers.
+- **Issues:** link the issue the pull request resolves with `Closes #<n>`, or `Refs #<n>` when it only contributes to it.
+- **Implementations:** when a change requires bots or deployers to change, say so in the description and link the pull requests or issues in those projects when they exist.
+- **Draft pull requests** are for work in progress. Mark the pull request ready only when `npm test` passes and the template is complete.
+- **Keep it reviewable:** respond to review comments with new commits; they are squashed at merge anyway. Do not rewrite history that a reviewer has already read unless asked to.
+- **Merging:** CI green, every review conversation resolved, and approval by a maintainer. Only maintainers merge, always with squash.
+
+## Issues
+
+Use the issue forms ([`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/)); blank issues are turned off.
+
+| Form | Use it for |
+|---|---|
+| **Specification change** | A proposal to add or change a rule, field, value or specification |
+| **Defect** | A contradiction between documents, a schema that accepts what the text forbids (or the reverse), a wrong example or test vector, a bug in `tools/` |
+
+- **Language:** English.
+- **Title:** `<area>: <summary>`, where `<area>` is one of the commit scopes above (for example `gateway-filter: allow string matching on message content`, `tools: check rejects a valid tarball`). Start the summary with a lowercase letter and do not end it with a period.
+- **One problem per issue.** Name the specification, version and section (for example `requirements v1 §5`).
+- **Proposals** state the problem first, then the change, then what changes for bots and what changes for deployers, and whether it would break a Draft or need a new version.
+- **Data rules** apply ([Data rules](#data-rules)): no real tokens, IDs, accounts or personal information in issues either.
+- A section that can be read in two ways is a defect: report it with the **Defect** form and quote both readings.
 
 ## Specification rules
 

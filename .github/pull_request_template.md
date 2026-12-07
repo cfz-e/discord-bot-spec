@@ -8,6 +8,12 @@ See CONTRIBUTING.md.
 
 <!-- What changes and why. -->
 
+## Related
+
+<!-- "Closes #<n>" or "Refs #<n>". Pull requests or issues in bots or deployers that must follow. Write "none" if there are none. -->
+
+- 
+
 ## Specifications affected
 
 <!-- One line per specification and version, e.g. "requirements v1 (Draft)". Write "none" for tooling-only changes. -->

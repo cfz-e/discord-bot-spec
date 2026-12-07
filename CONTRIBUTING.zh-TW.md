@@ -2,15 +2,18 @@
 
 [English](CONTRIBUTING.md) | 繁體中文
 
-開 pull request 前請先讀完這份說明。內容以[英文版](CONTRIBUTING.md)為準。這個 repo 放的是 bot 與部署端各自實作的規格，改這裡就是改契約：審查先看語意，再看措辭。
+開 issue 或 pull request 前請先讀完這份說明。內容以[英文版](CONTRIBUTING.md)為準。這個 repo 放的是 bot 與部署端各自實作的規格，改這裡就是改契約：審查先看語意，再看措辭。
+
+以下規則適用於所有人，包括 AI coding agent（[AGENTS.md](AGENTS.md)）。
 
 ## 流程
 
-1. 從 `main` 開 branch。不要直接 push 到 `main`，所有變更都走 pull request。
-2. 執行 `npm install`，會一併安裝檢查 commit 訊息的 git hook。
-3. 修改完執行 `npm test`（用 schema 驗證範例、跑部署端檢查、驗證測試向量）。
-4. 開 pull request 並填寫範本。CI 通過才能合併。
-5. pull request 以 squash 合併，所以 pull request 標題會變成 `main` 上的 commit 訊息。
+1. 會改變語意的修改，先開 issue（見 [Issue](#issue)），除非改動小而且明顯。措辭修正、測試與工具可以直接開 pull request。
+2. 從 `main` 開 branch。不要直接 push 到 `main`，所有變更都走 pull request。
+3. 執行 `npm install`，會一併安裝檢查 commit 訊息的 git hook。
+4. 修改完執行 `npm test`（用 schema 驗證範例、跑部署端檢查、驗證測試向量）。
+5. 開 pull request 並填寫範本（見 [Pull request](#pull-request)）。CI 通過才能合併。
+6. pull request 以 squash 合併，所以 pull request 標題會變成 `main` 上的 commit 訊息。
 
 ## Commit 訊息
 
@@ -32,7 +35,7 @@
   - `fix`：修正 Draft，讓它表達原本的意思（自相矛盾、schema 放過文字禁止的東西）。
   - `docs`：不改語意的措辭、翻譯、README。
   - `test`：只動測試與部署端檢查；`ci`、`build`、`chore` 照一般用法。
-- 建議的 scope（不強制）：`requirements`、`config-schema`、`js-module`、`gateway-protocol`（規格連同它的 schema、範例、向量）、`schemas`（同時動多個 schema）、`examples`、`test-vectors`、`deps`。
+- 建議的 scope（不強制）：`requirements`、`config-schema`、`js-module`、`gateway-protocol`、`gateway-filter`（各自包含規格連同它的 schema、範例、向量）、`schemas`（同時動多個 schema）、`examples`、`test-vectors`、`tools`、`deps`。
 - 範例：
   - `feat(requirements): add queue.minAttempts`
   - `fix(config-schema): reject defaults inside secret subtrees`
@@ -44,6 +47,35 @@
 - **本機**：husky 的 `commit-msg` hook 執行 [commitlint](https://commitlint.js.org/)（設定在 `commitlint.config.js`）。
 - **CI**：檢查 pull request 裡的每個 commit 和 pull request 標題（`.github/workflows/ci.yml`）。
 - **審查**：`main` 只合併檢查通過的 pull request。
+
+commit 前可以手動檢查訊息：`printf '%s\n' "<訊息>" | npx --no-install commitlint`。
+
+## Pull request
+
+- **一個 pull request 只處理一件事。** pull request 會 squash 成一個 commit，所以內容必須能用一個 Conventional Commits 標題說完。不相關的修改（例如新規則，加上另一份規格的措辭整理）拆成不同的 pull request。
+- **標題**：Conventional Commits、英文、100 字元以內，規則和 commit 訊息完全相同。它會變成 `main` 上的 commit 訊息，CI 會檢查。Draft 的破壞性變更加 `!`。
+- **說明**：用英文填完[範本](.github/pull_request_template.md)的每一節。每個勾選群組至少勾一項，不要刪掉群組。寫清楚 bot 要改什麼、部署端要改什麼。
+- **Issue**：用 `Closes #<n>` 連結這個 pull request 解決的 issue；只是部分相關時用 `Refs #<n>`。
+- **實作端**：如果修改需要 bot 或部署端跟著改，在說明裡寫出來，並附上那些專案已有的 pull request 或 issue。
+- **Draft pull request** 用在還在進行中的工作。`npm test` 通過、範本填完，才標成 ready。
+- **方便審查**：回應審查意見時加新的 commit（合併時反正會 squash）。審查者已經看過的歷史，除非對方要求，不要改寫。
+- **合併**：CI 通過、所有審查討論都已解決，並由 maintainer 核准。只有 maintainer 能合併，而且一律 squash。
+
+## Issue
+
+請使用 issue 表單（[`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/)），空白 issue 已關閉。
+
+| 表單 | 用途 |
+|---|---|
+| **Specification change** | 提議新增或修改規則、欄位、允許值或規格 |
+| **Defect** | 文件之間互相矛盾、schema 放過文字禁止的東西（或反過來）、範例或測試向量錯誤、`tools/` 的 bug |
+
+- **語言**：英文。
+- **標題**：`<area>: <summary>`，`<area>` 用上面的 commit scope（例如 `gateway-filter: allow string matching on message content`、`tools: check rejects a valid tarball`）。摘要用小寫字母開頭，結尾不加句號。
+- **一個 issue 只談一個問題。** 寫出規格名稱、版本與章節（例如 `requirements v1 §5`）。
+- **提案**先寫問題，再寫修改內容，接著寫 bot 要改什麼、部署端要改什麼，以及會不會破壞 Draft、需不需要出新版本。
+- **資料規則**同樣適用（見[資料規則](#資料規則)）：issue 裡也不能出現真實的 token、ID、帳號或個人資訊。
+- 一段文字能有兩種讀法，就是 defect：用 **Defect** 表單回報，並引用兩種讀法。
 
 ## 規格規則
 
