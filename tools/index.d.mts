@@ -73,23 +73,12 @@ export function countPlatformFilled(schema: unknown, value: string): number;
 export function permissionsBitfield(names?: readonly string[]): string;
 export const DISCORD_PERMISSION_BITS: Readonly<Record<string, number>>;
 
-export interface GatewayRule {
-  name: string;
-  events: string[];
-  when: string;
-}
-export interface BotFacts {
-  user_id: string;
-  role_ids?: string[];
-  threads?: Record<string, { archived: boolean; parent_id: string }>;
-  dm_channels?: string[];
-}
-export const FILTER_LIMITS: Readonly<{ maxRules: number; maxExpressionBytes: number }>;
-export const GATEWAY_EVENT_TYPES: readonly string[];
-export function checkFilterExpression(when: string): string[];
-export function inspectFilterExpression(when: string): { errors: string[]; uses: Set<string> };
-export function gatewayRulesChecks(gateway: unknown): string[];
-export function compileGatewayRules(rules: readonly GatewayRule[]): {
-  decide(event: { t: string; d: unknown; bot: BotFacts }): string | null;
-  errors: Map<string, number>;
-};
+export type { GatewayRule, BotFacts } from "./gateway-filter.mjs";
+export {
+  FILTER_LIMITS,
+  GATEWAY_EVENT_TYPES,
+  checkFilterExpression,
+  inspectFilterExpression,
+  gatewayRulesChecks,
+  compileGatewayRules,
+} from "./gateway-filter.mjs";

@@ -16,6 +16,10 @@
       "types": "./tools/index.d.mts",
       "default": "./tools/index.mjs"
     },
+    "./gateway-filter": {
+      "types": "./tools/gateway-filter.d.mts",
+      "default": "./tools/gateway-filter.mjs"
+    },
     "./schemas/*": "./schemas/*",
     "./test-vectors/*": "./test-vectors/*",
     "./package.json": "./package.json"

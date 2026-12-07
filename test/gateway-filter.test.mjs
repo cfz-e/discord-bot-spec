@@ -6,6 +6,15 @@ import { checkFilterExpression, compileGatewayRules, gatewayRulesChecks, FILTER_
 const vectors = readJson("test-vectors/gateway-filter/v1.json");
 const example = readJson("examples/requirements.json");
 
+test("discord-bot-spec/gateway-filter is the same module and imports no Node.js built-in", async () => {
+  const viaExport = await import("discord-bot-spec/gateway-filter");
+  assert.equal(viaExport.compileGatewayRules, compileGatewayRules);
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../tools/gateway-filter.mjs", import.meta.url), "utf8");
+  const imports = [...source.matchAll(/^\s*import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
+  assert.deepEqual(imports, ["@marcbachmann/cel-js"]);
+});
+
 test("the example rule set in the vectors is the one in examples/requirements.json", () => {
   assert.deepEqual(vectors.rule_sets.find((s) => s.name === "example").rules, example.gateway.rules);
 });
