@@ -994,7 +994,11 @@
       "t in [\"MESSAGE_CREATE\", \"MESSAGE_UPDATE\"] ? has(d.guild_id) : false",
       "{\"a\": 1}[\"a\"] == 1 && [1, 2][0] == 1 && -1 < 2 + 3 * 4 % 5 / 1",
       "has(d.referenced_message) && d.referenced_message != null",
-      "true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true"
+      "true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true",
+      "d.channel_id in bot.threads && !bot.threads[d.channel_id].archived",
+      "size([[1]].map(x, x + x).map(x, x + x)) > 0",
+      "[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].exists(x, x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2)",
+      "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels"
     ],
     "invalid": [
       {
@@ -1048,7 +1052,245 @@
       {
         "when": "true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true",
         "why": "more than 2048 UTF-8 bytes"
+      },
+      {
+        "when": "size([[1]].map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x).map(x, x + x)) > 0",
+        "why": "cost over the limit: each map doubles the list"
+      },
+      {
+        "when": "[[1]].map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]) == [[1]].map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x]).map(x, [x, x])",
+        "why": "cost over the limit: each map doubles the list, without +"
+      },
+      {
+        "when": "(bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels + bot.dm_channels) == []",
+        "why": "cost over the limit: each + copies the tracked list"
+      },
+      {
+        "when": "[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].exists(x, size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0 || size(d.content) == 0)",
+        "why": "cost over the limit: a literal list repeats work on the event"
+      },
+      {
+        "when": "bot.dm_channels.exists(x, x in bot.dm_channels)",
+        "why": "cost over the limit: quadratic in a tracked list"
+      },
+      {
+        "when": "d.mentions.exists(m, (d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content + d.content).size() == 0)",
+        "why": "cost over the limit: string concatenation in a predicate"
+      },
+      {
+        "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels",
+        "why": "cost just over the limit: 3,018,409"
+      }
+    ],
+    "costs": [
+      {
+        "when": "true",
+        "cost": 8,
+        "how": "one literal: 8"
+      },
+      {
+        "when": "d.type == 19",
+        "cost": 37,
+        "how": "== 8 + d.type (8 + d 8 + key 4) + 19 (8) + min(16384, 1)"
+      },
+      {
+        "when": "size(d.content) > 0",
+        "cost": 16432,
+        "how": "> 8 + size (8 + d.content (8 + 8 + 7) + 16384) + 0 (8) + min(1, 1)"
+      },
+      {
+        "when": "\"z\" in bot.dm_channels",
+        "cost": 45043,
+        "how": "in 8 + \"z\" 8 + bot.dm_channels (8 + 8 + 11) + 5000 × (8 + min(1, 32))"
+      },
+      {
+        "when": "bot.user_id in d.mentions.map(m, m.id)",
+        "cost": 16813,
+        "how": "in 8 + bot.user_id 23 + map (8 + d.mentions 24 + 250 × (8 + m.id (8 + 8 + 2)) + 250) + 250 × (8 + min(32, 1024))"
+      },
+      {
+        "when": "d.mention_roles.exists(r, r in bot.role_ids)",
+        "cost": 172037,
+        "how": "exists 8 + d.mention_roles (8 + 8 + 13) + 250 × (8 + in (8 + r 8 + bot.role_ids 24 + 16 × (8 + min(1024, 32))))"
+      },
+      {
+        "when": "has(d.guild_id) ? d.channel_id in bot.threads : false",
+        "cost": 200097,
+        "how": "?: 8 + has (8 + 24) + max(in (8 + d.channel_id 26 + bot.threads 23 + 5000 × (8 + min(16384, 32))), false 8)"
+      },
+      {
+        "when": "{\"a\": d.content}[\"a\"] == \"\"",
+        "cost": 74,
+        "how": "== 8 + index (8 + map literal (8 + 1 + \"a\" 8 + d.content 23) + \"a\" 8 + key 1) + \"\" 8 + min(16384, 1)"
+      },
+      {
+        "when": "size([[1]].map(x, x + x).map(x, x + x)) > 0",
+        "cost": 143,
+        "how": "[[1]] 26 (s 1); first map 8 + 26 + 1 × (8 + 26) + 1 = 69 (s 2); second 8 + 69 + 1 × (8 + 28) + 1 = 114 (s 4); size 8 + 114 + 4; > 8 + 126 + 8 + 1"
+      },
+      {
+        "when": "[].exists(x, size(bot.dm_channels + bot.dm_channels) > 0)",
+        "cost": 16,
+        "how": "exists 8 + [] 8 + 0 × (8 + body): an empty list never evaluates the body"
+      },
+      {
+        "when": "d.mentions.filter(m, m.bot).size() > 0",
+        "cost": 23441,
+        "how": "> 8 + size (8 + filter (8 + d.mentions 24 + 250 × (8 + m.bot 19) + 250) + 16384, the bound of d.mentions) + 0 (8) + 1"
+      },
+      {
+        "when": "!d.content.startsWith(\"!\")",
+        "cost": 16432,
+        "how": "! 8 + startsWith (8 + d.content 23 + 16384 + \"!\" (8 + 1))"
+      },
+      {
+        "when": "-d.type * 2 < 0",
+        "cost": 61,
+        "how": "< 8 + * (8 + unary - (8 + d.type 20) + 2 (8)) + 0 (8) + 1"
+      },
+      {
+        "when": "d.mentions.map(m, m.bot, m.id).exists_one(i, i == bot.user_id)",
+        "cost": 31290,
+        "how": "exists_one 8 + map (8 + 24 + 250 × (8 + m.bot 19 + m.id 18) + 250 = 11532; e 1024) + 250 × (8 + == (8 + i 8 + bot.user_id 23 + min(1024, 32)))"
+      },
+      {
+        "when": "b\"abc\" == b\"abc\"",
+        "cost": 27,
+        "how": "== 8 + 8 + 8 + min(3, 3)"
+      },
+      {
+        "when": "bot.dm_channels.all(c, c != \"\")",
+        "cost": 165035,
+        "how": "all 8 + bot.dm_channels 27 + 5000 × (8 + != (8 + c 8 + \"\" 8 + min(32, 1)))"
+      },
+      {
+        "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels",
+        "cost": 2973358,
+        "how": "66 × 45043 + 65 × 8 (one || between each pair): within the limit"
+      },
+      {
+        "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels",
+        "cost": 3018409,
+        "how": "67 × 45043 + 66 × 8: over the limit"
       }
     ]
-  }
+  },
+  "cost_rule_sets": [
+    {
+      "name": "example",
+      "rules": [
+        {
+          "name": "mention",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "has(d.guild_id) && ((has(d.mentions) && d.mentions.exists(m, m.id == bot.user_id)) || (has(d.mention_roles) && d.mention_roles.exists(r, r in bot.role_ids)))"
+        },
+        {
+          "name": "reply",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "has(d.guild_id) && d.type == 19 && has(d.referenced_message) && d.referenced_message != null && d.referenced_message.author.id == bot.user_id && (!has(d.message_reference) || !has(d.message_reference.type) || d.message_reference.type == 0)"
+        },
+        {
+          "name": "thread",
+          "events": [
+            "MESSAGE_CREATE",
+            "MESSAGE_UPDATE",
+            "MESSAGE_DELETE",
+            "MESSAGE_DELETE_BULK",
+            "THREAD_DELETE"
+          ],
+          "when": "t == \"THREAD_DELETE\" ? d.id in bot.threads : (d.channel_id in bot.threads && (t != \"MESSAGE_CREATE\" || (has(d.guild_id) && !bot.threads[d.channel_id].archived))) || (t in [\"MESSAGE_UPDATE\", \"MESSAGE_DELETE\"] && d.id in bot.threads)"
+        },
+        {
+          "name": "dm",
+          "events": [
+            "MESSAGE_CREATE",
+            "MESSAGE_UPDATE",
+            "MESSAGE_DELETE"
+          ],
+          "when": "!has(d.guild_id) && (t == \"MESSAGE_CREATE\" || d.channel_id in bot.dm_channels)"
+        }
+      ],
+      "within_limit": true,
+      "why": "The rules of examples/requirements.json"
+    },
+    {
+      "name": "near-limit",
+      "rules": [
+        {
+          "name": "a",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels"
+        },
+        {
+          "name": "b",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels"
+        }
+      ],
+      "within_limit": true,
+      "costs": {
+        "MESSAGE_CREATE": 2973350
+      },
+      "why": "2 × (33 × 45043 + 32 × 8)"
+    },
+    {
+      "name": "over-limit",
+      "rules": [
+        {
+          "name": "a",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels"
+        },
+        {
+          "name": "b",
+          "events": [
+            "MESSAGE_CREATE",
+            "MESSAGE_UPDATE"
+          ],
+          "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels"
+        }
+      ],
+      "within_limit": false,
+      "costs": {
+        "MESSAGE_CREATE": 3018401,
+        "MESSAGE_UPDATE": 1486675
+      },
+      "why": "MESSAGE_CREATE: (34 × 45043 + 33 × 8) + (33 × 45043 + 32 × 8); each rule alone is within the limit"
+    },
+    {
+      "name": "per-event-type",
+      "rules": [
+        {
+          "name": "a",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels"
+        },
+        {
+          "name": "b",
+          "events": [
+            "MESSAGE_UPDATE"
+          ],
+          "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels"
+        }
+      ],
+      "within_limit": true,
+      "costs": {
+        "MESSAGE_CREATE": 1531726,
+        "MESSAGE_UPDATE": 1531726
+      },
+      "why": "rules for different event types do not add up"
+    }
+  ]
 }

@@ -76,9 +76,12 @@ export const DISCORD_PERMISSION_BITS: Readonly<Record<string, number>>;
 export type { GatewayRule, BotFacts } from "./gateway-filter.mjs";
 export {
   FILTER_LIMITS,
+  FILTER_COST,
   GATEWAY_EVENT_TYPES,
   checkFilterExpression,
   inspectFilterExpression,
   gatewayRulesChecks,
   compileGatewayRules,
+  filterExpressionCost,
+  gatewayRulesCost,
 } from "./gateway-filter.mjs";

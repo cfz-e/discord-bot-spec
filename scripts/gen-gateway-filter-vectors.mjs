@@ -99,6 +99,9 @@ const memberReactionCases = [
 ];
 
 const tooLong =`${"true && ".repeat(256)}true`;
+const repeat = (s, n, sep) => Array.from({ length: n }, () => s).join(sep);
+// n searches of a tracked list joined by ||: n × 45043 + (n − 1) × 8 (see the costs below).
+const searches = (n) => repeat("\"z\" in bot.dm_channels", n, " || ");
 const expressions = {
   valid: [
     "true",
@@ -113,6 +116,10 @@ const expressions = {
     "{\"a\": 1}[\"a\"] == 1 && [1, 2][0] == 1 && -1 < 2 + 3 * 4 % 5 / 1",
     "has(d.referenced_message) && d.referenced_message != null",
     `${"true && ".repeat(255)}true`,
+    "d.channel_id in bot.threads && !bot.threads[d.channel_id].archived",
+    "size([[1]].map(x, x + x).map(x, x + x)) > 0",
+    `[${repeat("1", 300, ", ")}].exists(x, ${repeat("x == 2", 40, " || ")})`,
+    searches(66),
   ],
   invalid: [
     ["d.content.matches(\"^!\")", "regular expressions are not allowed"],
@@ -128,8 +135,46 @@ const expressions = {
     ["d.a.?b", "optional syntax is not allowed"],
     ["d.content ==", "does not parse"],
     [tooLong, "more than 2048 UTF-8 bytes"],
+    [`size([[1]]${".map(x, x + x)".repeat(22)}) > 0`, "cost over the limit: each map doubles the list"],
+    [`[[1]]${".map(x, [x, x])".repeat(24)} == [[1]]${".map(x, [x, x])".repeat(24)}`, "cost over the limit: each map doubles the list, without +"],
+    [`(${repeat("bot.dm_channels", 112, " + ")}) == []`, "cost over the limit: each + copies the tracked list"],
+    [`[${repeat("1", 500, ", ")}].exists(x, ${repeat("size(d.content) == 0", 15, " || ")})`, "cost over the limit: a literal list repeats work on the event"],
+    ["bot.dm_channels.exists(x, x in bot.dm_channels)", "cost over the limit: quadratic in a tracked list"],
+    [`d.mentions.exists(m, (${repeat("d.content", 30, " + ")}).size() == 0)`, "cost over the limit: string concatenation in a predicate"],
+    [searches(67), "cost just over the limit: 3,018,409"],
   ],
 };
+
+// Costs (§3.3) worked out by hand: [when, cost, how]. One step is 8.
+const costs = [
+  ["true", 8, "one literal: 8"],
+  ["d.type == 19", 37, "== 8 + d.type (8 + d 8 + key 4) + 19 (8) + min(16384, 1)"],
+  ["size(d.content) > 0", 16432, "> 8 + size (8 + d.content (8 + 8 + 7) + 16384) + 0 (8) + min(1, 1)"],
+  ["\"z\" in bot.dm_channels", 45043, "in 8 + \"z\" 8 + bot.dm_channels (8 + 8 + 11) + 5000 × (8 + min(1, 32))"],
+  ["bot.user_id in d.mentions.map(m, m.id)", 16813, "in 8 + bot.user_id 23 + map (8 + d.mentions 24 + 250 × (8 + m.id (8 + 8 + 2)) + 250) + 250 × (8 + min(32, 1024))"],
+  ["d.mention_roles.exists(r, r in bot.role_ids)", 172037, "exists 8 + d.mention_roles (8 + 8 + 13) + 250 × (8 + in (8 + r 8 + bot.role_ids 24 + 16 × (8 + min(1024, 32))))"],
+  ["has(d.guild_id) ? d.channel_id in bot.threads : false", 200097, "?: 8 + has (8 + 24) + max(in (8 + d.channel_id 26 + bot.threads 23 + 5000 × (8 + min(16384, 32))), false 8)"],
+  ["{\"a\": d.content}[\"a\"] == \"\"", 74, "== 8 + index (8 + map literal (8 + 1 + \"a\" 8 + d.content 23) + \"a\" 8 + key 1) + \"\" 8 + min(16384, 1)"],
+  ["size([[1]].map(x, x + x).map(x, x + x)) > 0", 143, "[[1]] 26 (s 1); first map 8 + 26 + 1 × (8 + 26) + 1 = 69 (s 2); second 8 + 69 + 1 × (8 + 28) + 1 = 114 (s 4); size 8 + 114 + 4; > 8 + 126 + 8 + 1"],
+  ["[].exists(x, size(bot.dm_channels + bot.dm_channels) > 0)", 16, "exists 8 + [] 8 + 0 × (8 + body): an empty list never evaluates the body"],
+  ["d.mentions.filter(m, m.bot).size() > 0", 23441, "> 8 + size (8 + filter (8 + d.mentions 24 + 250 × (8 + m.bot 19) + 250) + 16384, the bound of d.mentions) + 0 (8) + 1"],
+  ["!d.content.startsWith(\"!\")", 16432, "! 8 + startsWith (8 + d.content 23 + 16384 + \"!\" (8 + 1))"],
+  ["-d.type * 2 < 0", 61, "< 8 + * (8 + unary - (8 + d.type 20) + 2 (8)) + 0 (8) + 1"],
+  ["d.mentions.map(m, m.bot, m.id).exists_one(i, i == bot.user_id)", 31290, "exists_one 8 + map (8 + 24 + 250 × (8 + m.bot 19 + m.id 18) + 250 = 11532; e 1024) + 250 × (8 + == (8 + i 8 + bot.user_id 23 + min(1024, 32)))"],
+  ["b\"abc\" == b\"abc\"", 27, "== 8 + 8 + 8 + min(3, 3)"],
+  ["bot.dm_channels.all(c, c != \"\")", 165035, "all 8 + bot.dm_channels 27 + 5000 × (8 + != (8 + c 8 + \"\" 8 + min(32, 1)))"],
+  [searches(66), 2973358, "66 × 45043 + 65 × 8 (one || between each pair): within the limit"],
+  [searches(67), 3018409, "67 × 45043 + 66 × 8: over the limit"],
+];
+
+// The cost limit applies per event type to the sum of the rules for it (§3.3): [name, rules, within limit, costs or null, why].
+const costRule = (name, n, events) => ({ name, events, when: searches(n) });
+const costRuleSets = [
+  ["example", example.gateway.rules, true, null, "The rules of examples/requirements.json"],
+  ["near-limit", [costRule("a", 33, ["MESSAGE_CREATE"]), costRule("b", 33, ["MESSAGE_CREATE"])], true, { MESSAGE_CREATE: 2973350 }, "2 × (33 × 45043 + 32 × 8)"],
+  ["over-limit", [costRule("a", 34, ["MESSAGE_CREATE"]), costRule("b", 33, ["MESSAGE_CREATE", "MESSAGE_UPDATE"])], false, { MESSAGE_CREATE: 3018401, MESSAGE_UPDATE: 1486675 }, "MESSAGE_CREATE: (34 × 45043 + 33 × 8) + (33 × 45043 + 32 × 8); each rule alone is within the limit"],
+  ["per-event-type", [costRule("a", 34, ["MESSAGE_CREATE"]), costRule("b", 34, ["MESSAGE_UPDATE"])], true, { MESSAGE_CREATE: 1531726, MESSAGE_UPDATE: 1531726 }, "rules for different event types do not add up"],
+];
 
 const vectors = {
   spec: "Gateway filter rules v1",
@@ -143,7 +188,9 @@ const vectors = {
   expressions: {
     valid: expressions.valid,
     invalid: expressions.invalid.map(([when, why]) => ({ when, why })),
+    costs: costs.map(([when, cost, how]) => ({ when, cost, how })),
   },
+  cost_rule_sets: costRuleSets.map(([name, rules, within_limit, costs, why]) => ({ name, rules, within_limit, ...(costs ? { costs } : {}), why })),
 };
 
 mkdirSync(new URL("test-vectors/gateway-filter/", root), { recursive: true });
