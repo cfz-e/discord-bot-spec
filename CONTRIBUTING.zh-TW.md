@@ -35,7 +35,7 @@
   - `fix`：修正 Draft，讓它表達原本的意思（自相矛盾、schema 放過文字禁止的東西）。
   - `docs`：不改語意的措辭、翻譯、README。
   - `test`：只動測試與部署端檢查；`ci`、`build`、`chore` 照一般用法。
-- 建議的 scope（不強制）：`requirements`、`config-schema`、`js-module`、`gateway-protocol`、`gateway-filter`（各自包含規格連同它的 schema、範例、向量）、`schemas`（同時動多個 schema）、`examples`、`test-vectors`、`tools`、`deps`。
+- 建議的 scope（不強制）：`requirements`、`config-schema`、`js-module`、`gateway-protocol`、`gateway-filter`（各自包含規格連同它的 schema、範例、向量）、`schemas`（同時動多個 schema）、`examples`、`test-vectors`、`tools`、`runtime-node`（`runtimes/node/` 的 Node.js runtime）、`deps`。
 - 範例：
   - `feat(requirements): add queue.minAttempts`
   - `fix(config-schema): reject defaults inside secret subtrees`

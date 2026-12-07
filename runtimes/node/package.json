@@ -1,0 +1,25 @@
+{
+  "name": "discord-bot-runtime-node",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs a discord-bot-spec v1 js-module bot in a single Node.js process: deployer, runtime and Gateway forwarder in one.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "discord-bot-runtime": "./bin/discord-bot-runtime.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.spec.mjs\""
+  },
+  "dependencies": {
+    "@marcbachmann/cel-js": "8.0.0",
+    "ajv": "^8.20.0"
+  }
+}

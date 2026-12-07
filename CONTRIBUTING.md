@@ -35,7 +35,7 @@ All commits must follow [Conventional Commits 1.0.0](https://www.conventionalcom
   - `fix`: a correction that makes a Draft say what it was meant to say (a contradiction, a schema that accepts what the text forbids).
   - `docs`: wording that does not change meaning, translations, README.
   - `test`: tests and deployer checks only; `ci`, `build`, `chore` as usual.
-- Suggested scopes (not enforced): `requirements`, `config-schema`, `js-module`, `gateway-protocol`, `gateway-filter` (each: the specification and its schema, examples and vectors together), `schemas` (several schemas at once), `examples`, `test-vectors`, `tools`, `deps`.
+- Suggested scopes (not enforced): `requirements`, `config-schema`, `js-module`, `gateway-protocol`, `gateway-filter` (each: the specification and its schema, examples and vectors together), `schemas` (several schemas at once), `examples`, `test-vectors`, `tools`, `runtime-node` (the Node.js runtime in `runtimes/node/`), `deps`.
 - Examples:
   - `feat(requirements): add queue.minAttempts`
   - `fix(config-schema): reject defaults inside secret subtrees`

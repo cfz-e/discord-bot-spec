@@ -1,0 +1,224 @@
+// Tracked state of gateway filter rules v1 §5, kept in the runtime database and mirrored in memory:
+// owned threads (archived flag, parent_id), DM channels and the bot's managed roles per guild.
+//
+// - Entries are kept for at least the declared number of days after the last event (§5) and
+//   pruned after that; the bound per kind is `maxEntries` (default 10000, never below 1000),
+//   evicting the entries seen longest ago first.
+// - State belongs to one bot user: when READY reports another user id, the state is cleared (§5:
+//   one bot's state is never visible to another bot's rules).
+// - Only snowflake ids are stored, so no key can collide with an object built-in.
+import { isSnowflake } from "../util.mjs";
+
+const DAY_MS = 24 * 3600_000;
+export const MIN_TRACKING_BOUND = 1000;
+// Refreshing an entry writes to SQLite at most this often (memory is always current).
+const REFRESH_WRITE_MS = 60_000;
+
+const TABLES = `
+CREATE TABLE IF NOT EXISTS tracked_threads (thread_id TEXT PRIMARY KEY, archived INTEGER NOT NULL, parent_id TEXT NOT NULL, last_seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tracked_dm_channels (channel_id TEXT PRIMARY KEY, last_seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS managed_roles (guild_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY (guild_id, role_id));
+CREATE TABLE IF NOT EXISTS runtime_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`;
+
+export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEntries = 10_000 }) {
+  if (maxEntries < MIN_TRACKING_BOUND) throw new Error(`the tracking bound must be at least ${MIN_TRACKING_BOUND} (gateway filter rules v1 §5)`);
+  db.exec(TABLES);
+  const threadsOn = Boolean(tracking.threads);
+  const dmOn = Boolean(tracking.dmChannels);
+  const threadDays = tracking.threads?.days ?? 0;
+  const dmDays = tracking.dmChannels?.days ?? 0;
+
+  const q = {
+    getState: db.prepare("SELECT value FROM runtime_state WHERE key = ?"),
+    setState: db.prepare("INSERT INTO runtime_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"),
+    upThread: db.prepare("INSERT INTO tracked_threads (thread_id, archived, parent_id, last_seen) VALUES (?, ?, ?, ?) ON CONFLICT(thread_id) DO UPDATE SET archived = excluded.archived, parent_id = excluded.parent_id, last_seen = excluded.last_seen"),
+    delThread: db.prepare("DELETE FROM tracked_threads WHERE thread_id = ?"),
+    upDm: db.prepare("INSERT INTO tracked_dm_channels (channel_id, last_seen) VALUES (?, ?) ON CONFLICT(channel_id) DO UPDATE SET last_seen = excluded.last_seen"),
+    delDm: db.prepare("DELETE FROM tracked_dm_channels WHERE channel_id = ?"),
+    addRole: db.prepare("INSERT OR IGNORE INTO managed_roles (guild_id, role_id) VALUES (?, ?)"),
+    delRole: db.prepare("DELETE FROM managed_roles WHERE guild_id = ? AND role_id = ?"),
+    delGuildRoles: db.prepare("DELETE FROM managed_roles WHERE guild_id = ?"),
+  };
+
+  // Memory mirrors; Map order = least recently seen first.
+  const threads = new Map();
+  const dms = new Map();
+  const roles = new Map();
+  let userId = q.getState.get("user_id")?.value ?? "";
+  let threadsView = null;
+  let dmView = null;
+
+  function load() {
+    threads.clear();
+    dms.clear();
+    roles.clear();
+    if (threadsOn) for (const r of db.prepare("SELECT thread_id, archived, parent_id, last_seen FROM tracked_threads ORDER BY last_seen").all()) threads.set(r.thread_id, { archived: r.archived === 1, parent_id: r.parent_id, last_seen: r.last_seen, written: r.last_seen });
+    if (dmOn) for (const r of db.prepare("SELECT channel_id, last_seen FROM tracked_dm_channels ORDER BY last_seen").all()) dms.set(r.channel_id, { last_seen: r.last_seen, written: r.last_seen });
+    for (const r of db.prepare("SELECT guild_id, role_id FROM managed_roles").all()) {
+      if (!roles.has(r.guild_id)) roles.set(r.guild_id, new Set());
+      roles.get(r.guild_id).add(r.role_id);
+    }
+    threadsView = null;
+    dmView = null;
+  }
+
+  function clearAll() {
+    db.exec("DELETE FROM tracked_threads; DELETE FROM tracked_dm_channels; DELETE FROM managed_roles;");
+    load();
+  }
+
+  function evict(map, del) {
+    while (map.size > maxEntries) {
+      const oldest = map.keys().next().value;
+      map.delete(oldest);
+      del.run(oldest);
+    }
+  }
+
+  function putThread(ch) {
+    if (!threadsOn || ch === null || typeof ch !== "object" || !isSnowflake(ch.id) || !userId || ch.owner_id !== userId) return;
+    const t = now();
+    const entry = { archived: ch.thread_metadata?.archived === true, parent_id: typeof ch.parent_id === "string" ? ch.parent_id : "", last_seen: t, written: t };
+    threads.delete(ch.id);
+    threads.set(ch.id, entry);
+    q.upThread.run(ch.id, entry.archived ? 1 : 0, entry.parent_id, t);
+    evict(threads, q.delThread);
+    threadsView = null;
+  }
+
+  function touch(map, id, write) {
+    const e = map.get(id);
+    if (!e) return;
+    const t = now();
+    e.last_seen = t;
+    map.delete(id);
+    map.set(id, e);
+    if (t - e.written >= REFRESH_WRITE_MS) {
+      e.written = t;
+      write(id, e, t);
+    }
+  }
+
+  function managedRole(role) {
+    return role !== null && typeof role === "object" && isSnowflake(role.id) && role.tags !== null && typeof role.tags === "object" && role.tags.bot_id === userId;
+  }
+
+  load();
+
+  return {
+    get userId() {
+      return userId;
+    },
+    /** From READY. A different bot user than the stored one clears the state. */
+    setUser(id) {
+      if (id === userId) return;
+      if (userId) clearAll();
+      userId = id;
+      q.setState.run("user_id", id);
+    },
+    /** The `bot` variable for an event (gateway filter rules v1 §4). */
+    facts(d) {
+      const guildId = d !== null && typeof d === "object" && typeof d.guild_id === "string" ? d.guild_id : null;
+      if (!threadsView) {
+        threadsView = {};
+        for (const [id, e] of threads) threadsView[id] = { archived: e.archived, parent_id: e.parent_id };
+      }
+      if (!dmView) dmView = [...dms.keys()];
+      return { user_id: userId, role_ids: guildId && roles.has(guildId) ? [...roles.get(guildId)] : [], threads: threadsView, dm_channels: dmView };
+    },
+    /** State updates for one dispatch (§5), applied after the rules (§2 step 4). */
+    apply(t, d) {
+      if (d === null || typeof d !== "object") return;
+      switch (t) {
+        case "MESSAGE_CREATE":
+          if (threadsOn && typeof d.channel_id === "string" && threads.has(d.channel_id)) {
+            touch(threads, d.channel_id, (id, e, ts) => q.upThread.run(id, e.archived ? 1 : 0, e.parent_id, ts));
+          }
+          // Every DM message, the bot's own included.
+          if (dmOn && !Object.hasOwn(d, "guild_id") && isSnowflake(d.channel_id)) {
+            if (dms.has(d.channel_id)) touch(dms, d.channel_id, (id, e, ts) => q.upDm.run(id, ts));
+            else {
+              const ts = now();
+              dms.set(d.channel_id, { last_seen: ts, written: ts });
+              q.upDm.run(d.channel_id, ts);
+              evict(dms, q.delDm);
+              dmView = null;
+            }
+          }
+          break;
+        case "THREAD_CREATE":
+        case "THREAD_UPDATE":
+          putThread(d);
+          break;
+        case "THREAD_LIST_SYNC":
+          if (Array.isArray(d.threads)) for (const ch of d.threads) putThread(ch);
+          break;
+        case "THREAD_DELETE":
+          if (threads.delete(d.id)) {
+            q.delThread.run(d.id);
+            threadsView = null;
+          }
+          break;
+        case "GUILD_CREATE":
+          if (Array.isArray(d.threads)) for (const ch of d.threads) putThread(ch);
+          if (isSnowflake(d.id) && Array.isArray(d.roles)) {
+            const set = new Set(d.roles.filter(managedRole).map((r) => r.id));
+            q.delGuildRoles.run(d.id);
+            for (const r of set) q.addRole.run(d.id, r);
+            if (set.size > 0) roles.set(d.id, set);
+            else roles.delete(d.id);
+          }
+          break;
+        case "GUILD_DELETE":
+          // Left or removed from the guild (unavailable = outage, keep the state).
+          if (isSnowflake(d.id) && d.unavailable !== true) {
+            q.delGuildRoles.run(d.id);
+            roles.delete(d.id);
+          }
+          break;
+        case "GUILD_ROLE_CREATE":
+        case "GUILD_ROLE_UPDATE":
+          if (isSnowflake(d.guild_id) && d.role && isSnowflake(d.role.id)) {
+            if (managedRole(d.role)) {
+              q.addRole.run(d.guild_id, d.role.id);
+              if (!roles.has(d.guild_id)) roles.set(d.guild_id, new Set());
+              roles.get(d.guild_id).add(d.role.id);
+            } else if (roles.get(d.guild_id)?.delete(d.role.id)) q.delRole.run(d.guild_id, d.role.id);
+          }
+          break;
+        case "GUILD_ROLE_DELETE":
+          if (isSnowflake(d.guild_id) && roles.get(d.guild_id)?.delete(d.role_id)) q.delRole.run(d.guild_id, d.role_id);
+          break;
+        default:
+      }
+    },
+    /** Removes entries older than the declared retention (§5: kept at least that long). */
+    prune() {
+      const t = now();
+      let removed = 0;
+      const sweep = (map, days, del) => {
+        if (!days) return;
+        const cutoff = t - days * DAY_MS;
+        for (const [id, e] of map) {
+          if (e.last_seen >= cutoff) break; // Map order is by last_seen
+          map.delete(id);
+          del.run(id);
+          removed++;
+        }
+      };
+      sweep(threads, threadDays, q.delThread);
+      sweep(dms, dmDays, q.delDm);
+      if (removed > 0) {
+        threadsView = null;
+        dmView = null;
+      }
+      return removed;
+    },
+    /** Writes the in-memory last_seen times (called on shutdown). */
+    flush() {
+      for (const [id, e] of threads) if (e.written !== e.last_seen) q.upThread.run(id, e.archived ? 1 : 0, e.parent_id, e.last_seen);
+      for (const [id, e] of dms) if (e.written !== e.last_seen) q.upDm.run(id, e.last_seen);
+    },
+    sizes: () => ({ threads: threads.size, dmChannels: dms.size, guildsWithRoles: roles.size }),
+  };
+}

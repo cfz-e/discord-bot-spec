@@ -44,3 +44,6 @@ jobs:
       - name: Test
         if: github.event.action != 'edited'
         run: npm test
+      - name: Test the Node.js runtime
+        if: github.event.action != 'edited'
+        run: npm run test:runtime
