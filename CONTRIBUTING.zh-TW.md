@@ -1,0 +1,92 @@
+# 參與 discord-bot-spec
+
+[English](CONTRIBUTING.md) | 繁體中文
+
+開 pull request 前請先讀完這份說明。內容以[英文版](CONTRIBUTING.md)為準。這個 repo 放的是 bot 與部署端各自實作的規格，改這裡就是改契約：審查先看語意，再看措辭。
+
+## 流程
+
+1. 從 `main` 開 branch。不要直接 push 到 `main`，所有變更都走 pull request。
+2. 執行 `npm install`，會一併安裝檢查 commit 訊息的 git hook。
+3. 修改完執行 `npm test`（用 schema 驗證範例、跑部署端檢查、驗證測試向量）。
+4. 開 pull request 並填寫範本。CI 通過才能合併。
+5. pull request 以 squash 合併，所以 pull request 標題會變成 `main` 上的 commit 訊息。
+
+## Commit 訊息
+
+所有 commit 都必須遵守 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/zh-hant/v1.0.0/)，而且用**英文**寫。
+
+```
+<type>(<可省略的 scope>): <祈使句的簡短摘要>
+
+<可省略的 body：改了什麼、為什麼>
+
+<可省略的 footer：BREAKING CHANGE: ...、Refs: #123>
+```
+
+- 可用的 type：`feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`。
+- 標題最多 100 字元，摘要用小寫字母開頭，結尾不加句號。
+- 破壞性變更在 type 後面加 `!`（`feat!: ...`），或加上 `BREAKING CHANGE:` footer（見[破壞性變更](#破壞性變更)）。
+- 改規格時用哪個 type：
+  - `feat`：新的規格、規格的新版本，或在 Draft 裡新增能力。
+  - `fix`：修正 Draft，讓它表達原本的意思（自相矛盾、schema 放過文字禁止的東西）。
+  - `docs`：不改語意的措辭、翻譯、README。
+  - `test`：只動測試與部署端檢查；`ci`、`build`、`chore` 照一般用法。
+- 建議的 scope（不強制）：`requirements`、`config-schema`、`js-module`、`gateway-protocol`（規格連同它的 schema、範例、向量）、`schemas`（同時動多個 schema）、`examples`、`test-vectors`、`deps`。
+- 範例：
+  - `feat(requirements): add queue.minAttempts`
+  - `fix(config-schema): reject defaults inside secret subtrees`
+  - `docs(gateway-protocol): clarify the envelope field table`
+  - `docs: add zh-TW translation of the contributing guide`
+
+檢查分三層：
+
+- **本機**：husky 的 `commit-msg` hook 執行 [commitlint](https://commitlint.js.org/)（設定在 `commitlint.config.js`）。
+- **CI**：檢查 pull request 裡的每個 commit 和 pull request 標題（`.github/workflows/ci.yml`）。
+- **審查**：`main` 只合併檢查通過的 pull request。
+
+## 規格規則
+
+### 版本
+
+- 每份規格各自有版本：`spec/<名稱>/v<N>.md`、`schemas/<名稱>/v<N>.json`、`test-vectors/<名稱>/v<N>.json`。
+- **Draft**：還沒有被這個 repo 任何一個打了 tag 的版本收錄。可以修改，包括會讓照它寫的 bot 或部署端不再相容的修改；請在 pull request 說明。
+- **已發佈**：一旦被打了 tag 的版本收錄，語意就永遠不變。只允許不改語意的編修（錯字、措辭、連結、範例、翻譯）。其他任何修改，包括新增選填欄位或新的允許值，都放進新的版本檔，與舊版並存；舊版保留。
+- `spec/requirements/v<N>.md` 的版本對照表（Versioning 一節）必須保持正確：配套規格出新版本時，要一起發佈新的 `requirements` 版本。
+
+### 一起更新
+
+改變規格語意的 pull request，要在同一個 pull request 更新：
+
+- `schemas/` 的 JSON Schema（如果這份規格有）；
+- `examples/` 的範例；
+- `test/` 的測試，包括 `tools/checks.mjs` 裡 schema 表達不了的部署端檢查；
+- `test-vectors/` 的測試向量（如果有影響）；
+- 其他規格與 `README.md` 裡的交叉引用。
+
+新規則兩邊都要有測試：一份必須通過、一份必須被拒絕的文件。
+
+### 破壞性變更
+
+照目前規格寫的 bot 或部署端會因此不再符合規格，就是破壞性變更，例如 schema 拒絕原本接受的文件，或新增 MUST。已發佈的版本絕不做破壞性變更（改發新版本）。Draft 的破壞性變更要加 `!`，並在 pull request 說明。
+
+### 中立的措辭
+
+- 描述能力，不寫產品：規格、schema、範例都不出現雲端供應商、主機平台或產品名稱。
+- RFC 2119 關鍵字（MUST、SHOULD、MAY）只用在要求上，並寫清楚要求的對象（bot、部署端、runtime、forwarder）。
+
+## 文件與翻譯
+
+- 以英文為準。`README.md`、`CONTRIBUTING.md` 與 `spec/` 底下的所有文件是權威版本。
+- 翻譯放在英文檔旁邊，檔名帶語系（例如 `CONTRIBUTING.zh-TW.md`），或放在 `<語系>/` 目錄下。
+- 改文件時先改英文版。能的話在同一個 pull request 一起更新翻譯；來不及的話，在 pull request 註明哪些翻譯還沒跟上。
+
+## 資料規則
+
+- 不得提交真實的 token、API Key、Discord ID、帳號、email 或其他個人資訊。範例、測試與測試向量一律用明顯的假值。
+- `test-vectors/` 裡的金鑰是公開的測試金鑰，必須標示 TEST ONLY。
+- 這個 repo 沒有自動 secret 掃描，由審查者人工確認。
+
+## 授權
+
+提交貢獻即表示你同意以 [MIT License](LICENSE) 授權你的貢獻。

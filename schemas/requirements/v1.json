@@ -1,0 +1,523 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cfz-e.github.io/discord-bot-spec/schemas/requirements/v1.json",
+  "title": "Bot requirements v1",
+  "description": "Machine-readable deployment requirements of a bot (requirements.json). Describes capabilities only, never products. Normative text: spec/requirements/v1.md.",
+  "type": "object",
+  "required": [
+    "v",
+    "kind",
+    "http"
+  ],
+  "properties": {
+    "$schema": {
+      "description": "Optional URL of this schema, for editor validation.",
+      "type": "string"
+    },
+    "v": {
+      "description": "Format version of this document.",
+      "const": 1
+    },
+    "kind": {
+      "description": "Execution form of the bot. v1 defines only js-module; container is reserved for a later version and is rejected here.",
+      "enum": [
+        "js-module"
+      ]
+    },
+    "version": {
+      "description": "Version of the bot release this file was generated for (informative).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "http": {
+      "$ref": "#/$defs/http"
+    },
+    "sql": {
+      "$ref": "#/$defs/sql"
+    },
+    "queue": {
+      "$ref": "#/$defs/queue"
+    },
+    "schedule": {
+      "$ref": "#/$defs/schedule"
+    },
+    "gateway": {
+      "$ref": "#/$defs/gateway"
+    },
+    "discord": {
+      "$ref": "#/$defs/discord"
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "description": "Extension field. Consumers MUST ignore extensions they do not understand; extensions MUST NOT change the meaning of standard fields."
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "gateway"
+        ]
+      },
+      "then": {
+        "properties": {
+          "http": {
+            "properties": {
+              "routes": {
+                "contains": {
+                  "$ref": "#/$defs/role-gateway-events"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "http": {
+      "type": "object",
+      "required": [
+        "routes"
+      ],
+      "properties": {
+        "routes": {
+          "description": "Every public HTTP route the bot serves through fetch(). Each role may appear at most once.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/route"
+          },
+          "allOf": [
+            {
+              "contains": {
+                "$ref": "#/$defs/role-discord-interactions"
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "$ref": "#/$defs/role-gateway-events"
+              },
+              "minContains": 0,
+              "maxContains": 1
+            },
+            {
+              "contains": {
+                "$ref": "#/$defs/role-discord-oauth-callback"
+              },
+              "minContains": 0,
+              "maxContains": 1
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "role-discord-interactions": {
+      "required": [
+        "role"
+      ],
+      "properties": {
+        "role": {
+          "const": "discord-interactions"
+        }
+      }
+    },
+    "role-gateway-events": {
+      "required": [
+        "role"
+      ],
+      "properties": {
+        "role": {
+          "const": "gateway-events"
+        }
+      }
+    },
+    "role-discord-oauth-callback": {
+      "required": [
+        "role"
+      ],
+      "properties": {
+        "role": {
+          "const": "discord-oauth-callback"
+        }
+      }
+    },
+    "route": {
+      "type": "object",
+      "required": [
+        "path",
+        "methods"
+      ],
+      "properties": {
+        "path": {
+          "description": "Exact path, or a prefix pattern ending in \"/*\". Segments are non-empty, never \".\" or \"..\", and use only RFC 3986 unreserved characters, sub-delims (except \"*\"), \":\" and \"@\" (no percent-encoding). \"/a/*\" matches every path that starts with \"/a/\" but not \"/a\" itself.",
+          "type": "string",
+          "maxLength": 256,
+          "anyOf": [
+            {
+              "pattern": "^(?:/(?!\\.\\.?(?:/|$))[A-Za-z0-9._~!$&'()+,;=:@-]+)+$|^/$"
+            },
+            {
+              "pattern": "^(?:/(?!\\.\\.?(?:/|$))[A-Za-z0-9._~!$&'()+,;=:@-]+)*/\\*$"
+            }
+          ]
+        },
+        "methods": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "GET",
+              "HEAD",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+              "OPTIONS"
+            ]
+          }
+        },
+        "role": {
+          "description": "Well-known purpose of the route, used by deployment tooling.",
+          "enum": [
+            "discord-interactions",
+            "gateway-events",
+            "discord-oauth-callback"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "properties": {
+              "path": {
+                "pattern": "^(?:/(?!\\.\\.?(?:/|$))[A-Za-z0-9._~!$&'()+,;=:@-]+)+$|^/$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "$ref": "#/$defs/role-discord-interactions"
+          },
+          "then": {
+            "properties": {
+              "methods": {
+                "contains": {
+                  "const": "POST"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "$ref": "#/$defs/role-gateway-events"
+          },
+          "then": {
+            "properties": {
+              "path": {
+                "const": "/gateway-events"
+              },
+              "methods": {
+                "contains": {
+                  "const": "POST"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "$ref": "#/$defs/role-discord-oauth-callback"
+          },
+          "then": {
+            "properties": {
+              "methods": {
+                "contains": {
+                  "const": "GET"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sql": {
+      "type": "object",
+      "required": [
+        "dialect",
+        "batchAtomic",
+        "migrations"
+      ],
+      "properties": {
+        "dialect": {
+          "description": "SQLite syntax, version 3.38 or later (window functions and JSON functions included).",
+          "const": "sqlite"
+        },
+        "batchAtomic": {
+          "description": "A batch of statements is applied all-or-nothing. Always true in v1.",
+          "const": true
+        },
+        "migrations": {
+          "description": "Forward-only migration files, in the order they must be applied. Names are unique and equal the last segment of path (deployer check).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/migration"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "migration": {
+      "type": "object",
+      "required": [
+        "name",
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "name": {
+          "description": "Stable identifier recorded by the migration runner (the file name).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*\\.sql$"
+        },
+        "path": {
+          "description": "Path of the file relative to the package root, using \"/\".",
+          "type": "string",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+\\.sql$"
+        },
+        "sha256": {
+          "description": "Lowercase hex SHA-256 of the file content after normalizing CRLF to LF.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "queue": {
+      "type": "object",
+      "required": [
+        "delivery",
+        "maxDelaySeconds",
+        "maxPayloadBytes",
+        "minJobMinutes",
+        "minAttempts"
+      ],
+      "properties": {
+        "delivery": {
+          "const": "at-least-once"
+        },
+        "maxDelaySeconds": {
+          "description": "Largest delaySeconds the bot passes to enqueue(). The runtime must support 0..this value.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400
+        },
+        "maxPayloadBytes": {
+          "description": "Upper bound on the UTF-8 length of JSON.stringify(job.payload).",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576
+        },
+        "minJobMinutes": {
+          "description": "A single handleJob() call must be allowed to run at least this long.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "minAttempts": {
+          "description": "A job whose deliveries keep failing is delivered at least this many times before the runtime gives up.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "schedule": {
+      "type": "object",
+      "required": [
+        "cron"
+      ],
+      "properties": {
+        "cron": {
+          "description": "Five-field cron expression evaluated in UTC: minute 0-59, hour 0-23, day-of-month 1-31, month 1-12, day-of-week 0-6 (0 = Sunday). Each field is a comma-separated list of *, N or N-M, each optionally followed by /step (step >= 1). Range order (N <= M) is a deployer check.",
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^(?:\\*|[0-5]?[0-9](?:-[0-5]?[0-9])?)(?:/[1-9][0-9]?)?(?:,(?:\\*|[0-5]?[0-9](?:-[0-5]?[0-9])?)(?:/[1-9][0-9]?)?)* (?:\\*|(?:[01]?[0-9]|2[0-3])(?:-(?:[01]?[0-9]|2[0-3]))?)(?:/[1-9][0-9]?)?(?:,(?:\\*|(?:[01]?[0-9]|2[0-3])(?:-(?:[01]?[0-9]|2[0-3]))?)(?:/[1-9][0-9]?)?)* (?:\\*|(?:0?[1-9]|[12][0-9]|3[01])(?:-(?:0?[1-9]|[12][0-9]|3[01]))?)(?:/[1-9][0-9]?)?(?:,(?:\\*|(?:0?[1-9]|[12][0-9]|3[01])(?:-(?:0?[1-9]|[12][0-9]|3[01]))?)(?:/[1-9][0-9]?)?)* (?:\\*|(?:0?[1-9]|1[0-2])(?:-(?:0?[1-9]|1[0-2]))?)(?:/[1-9][0-9]?)?(?:,(?:\\*|(?:0?[1-9]|1[0-2])(?:-(?:0?[1-9]|1[0-2]))?)(?:/[1-9][0-9]?)?)* (?:\\*|[0-6](?:-[0-6])?)(?:/[1-9][0-9]?)?(?:,(?:\\*|[0-6](?:-[0-6])?)(?:/[1-9][0-9]?)?)*$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "gateway": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "events",
+        "intents",
+        "filter"
+      ],
+      "properties": {
+        "protocol": {
+          "description": "Gateway event protocol version the bot accepts on its gateway-events route.",
+          "const": 1
+        },
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "MESSAGE_CREATE",
+              "MESSAGE_UPDATE",
+              "MESSAGE_DELETE",
+              "MESSAGE_DELETE_BULK",
+              "THREAD_DELETE"
+            ]
+          }
+        },
+        "intents": {
+          "description": "Gateway intents bitfield used in IDENTIFY.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "filter": {
+          "type": "object",
+          "required": [
+            "reasons"
+          ],
+          "properties": {
+            "reasons": {
+              "description": "Forwarding reasons (gateway protocol v1 §2) the bot wants.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "mention",
+                  "reply",
+                  "thread",
+                  "dm"
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "discord": {
+      "type": "object",
+      "required": [
+        "install"
+      ],
+      "properties": {
+        "install": {
+          "$ref": "#/$defs/install"
+        }
+      },
+      "additionalProperties": false
+    },
+    "install": {
+      "description": "Installation contexts the bot supports. Each key present is a supported context: guild = guild install (integration type 0), user = user install (integration type 1).",
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "guild": {
+          "$ref": "#/$defs/install-guild"
+        },
+        "user": {
+          "$ref": "#/$defs/install-user"
+        }
+      },
+      "additionalProperties": false
+    },
+    "install-guild": {
+      "type": "object",
+      "required": [
+        "scopes"
+      ],
+      "properties": {
+        "scopes": {
+          "description": "OAuth2 scopes granted by a guild install.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "bot",
+              "applications.commands"
+            ]
+          }
+        },
+        "permissions": {
+          "$ref": "#/$defs/permission-names"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "permissions"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scopes": {
+                "contains": {
+                  "const": "bot"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "install-user": {
+      "type": "object",
+      "required": [
+        "scopes"
+      ],
+      "properties": {
+        "scopes": {
+          "description": "A user install only supports applications.commands.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "const": "applications.commands"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "permission-names": {
+      "description": "Bot permissions requested in the server, as Discord permission flag names (e.g. SEND_MESSAGES). Discord's documentation is authoritative for the bit values. Every name must be known to the deployer (deployer check).",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$",
+        "maxLength": 64
+      }
+    }
+  }
+}

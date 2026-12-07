@@ -1,0 +1,46 @@
+name: CI
+
+# Runs only on pull requests, as a single job, to keep Actions minutes low:
+# - no separate run on push to main (the pull request was already checked),
+# - a newer push to the same pull request cancels the older run,
+# - editing the title only re-checks commit messages.
+#
+# The job is skipped while the repository is private (skipped jobs use no minutes) and turns on
+# by itself once the repository is public, where standard GitHub-hosted runners are free.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  # Title edits use their own group so they never cancel a test run.
+  group: ci-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && 'title' || 'code' }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+
+      - name: Lint commit messages
+        run: npx --no-install commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
+      - name: Lint pull request title (used as the squash-merge commit message)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | npx --no-install commitlint --verbose
+
+      - name: Test
+        if: github.event.action != 'edited'
+        run: npm test

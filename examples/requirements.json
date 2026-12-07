@@ -1,0 +1,108 @@
+{
+  "$schema": "https://cfz-e.github.io/discord-bot-spec/schemas/requirements/v1.json",
+  "v": 1,
+  "kind": "js-module",
+  "version": "0.0.0",
+  "http": {
+    "routes": [
+      {
+        "path": "/interactions",
+        "methods": [
+          "POST"
+        ],
+        "role": "discord-interactions"
+      },
+      {
+        "path": "/gateway-events",
+        "methods": [
+          "POST"
+        ],
+        "role": "gateway-events"
+      },
+      {
+        "path": "/oauth/callback",
+        "methods": [
+          "GET"
+        ],
+        "role": "discord-oauth-callback"
+      },
+      {
+        "path": "/preferences",
+        "methods": [
+          "GET",
+          "POST"
+        ]
+      },
+      {
+        "path": "/preferences/*",
+        "methods": [
+          "GET",
+          "POST"
+        ]
+      }
+    ]
+  },
+  "sql": {
+    "dialect": "sqlite",
+    "batchAtomic": true,
+    "migrations": [
+      {
+        "name": "0001_init.sql",
+        "path": "migrations/0001_init.sql",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      {
+        "name": "0002_user_web_search.sql",
+        "path": "migrations/0002_user_web_search.sql",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000002"
+      }
+    ]
+  },
+  "queue": {
+    "delivery": "at-least-once",
+    "maxDelaySeconds": 3600,
+    "maxPayloadBytes": 32768,
+    "minJobMinutes": 10,
+    "minAttempts": 5
+  },
+  "schedule": {
+    "cron": "0 * * * *"
+  },
+  "gateway": {
+    "protocol": 1,
+    "events": [
+      "MESSAGE_CREATE",
+      "MESSAGE_UPDATE",
+      "MESSAGE_DELETE",
+      "MESSAGE_DELETE_BULK",
+      "THREAD_DELETE"
+    ],
+    "intents": 37377,
+    "filter": {
+      "reasons": [
+        "mention",
+        "reply",
+        "thread",
+        "dm"
+      ]
+    }
+  },
+  "discord": {
+    "install": {
+      "guild": {
+        "scopes": [
+          "bot",
+          "applications.commands"
+        ],
+        "permissions": [
+          "VIEW_CHANNEL",
+          "SEND_MESSAGES",
+          "SEND_MESSAGES_IN_THREADS",
+          "CREATE_PUBLIC_THREADS",
+          "READ_MESSAGE_HISTORY",
+          "ADD_REACTIONS"
+        ]
+      }
+    }
+  }
+}

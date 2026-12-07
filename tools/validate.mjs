@@ -1,0 +1,65 @@
+// Validates requirements.json and config.schema.json the way a deployer must before accepting a
+// release: the JSON Schemas in schemas/, then the deployer checks in checks.mjs. Reads only the
+// schemas shipped with this package. Never executes bot code.
+import { readFileSync } from "node:fs";
+import Ajv2020Module from "ajv/dist/2020.js";
+import { configSchemaChecks, requirementsChecks } from "./checks.mjs";
+
+const Ajv2020 = Ajv2020Module.default ?? Ajv2020Module;
+
+/** requirements v1 §1: a single JSON object, at most 256 KB. */
+export const MAX_REQUIREMENTS_BYTES = 256 * 1024;
+
+/** The three annotation keywords of config-schema v1 (§3–§5). */
+export const ANNOTATION_KEYWORDS = Object.freeze(["x-secret", "x-generate", "x-platform-filled"]);
+
+const readSchema = (path) => JSON.parse(readFileSync(new URL(`../schemas/${path}`, import.meta.url), "utf8"));
+const formatErrors = (errors) => (errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`);
+
+let validators;
+function specValidators() {
+  if (!validators) {
+    const ajv = new Ajv2020({ allErrors: true, strict: true, strictTypes: false, strictRequired: false });
+    validators = {
+      requirements: ajv.compile(readSchema("requirements/v1.json")),
+      configSchema: ajv.compile(readSchema("config-schema/v1.json")),
+    };
+  }
+  return validators;
+}
+
+/**
+ * Checks a requirements.json document: requirements v1 schema, then the deployer checks
+ * (§4 migration names, §6 cron ranges, §8 permission names, and config-schema v1 §7.4 when
+ * `configSchema` is given). Returns error strings; empty means valid.
+ */
+export function validateRequirements(doc, configSchema) {
+  const validate = specValidators().requirements;
+  if (!validate(doc)) return formatErrors(validate.errors).map((e) => `requirements.json ${e}`);
+  return requirementsChecks(doc, configSchema).map((e) => `requirements.json: ${e}`);
+}
+
+/**
+ * Checks a config.schema.json document: config-schema v1 meta schema (rules 1–4), the deployer
+ * checks of §7.1–7.3, and that it compiles as a JSON Schema validator (what a deployer does with
+ * it next). Returns error strings; empty means valid.
+ */
+export function validateConfigSchema(doc) {
+  const validate = specValidators().configSchema;
+  if (!validate(doc)) return formatErrors(validate.errors).map((e) => `config.schema.json ${e}`);
+  const errors = configSchemaChecks(doc).map((e) => `config.schema.json: ${e}`);
+  if (errors.length > 0) return errors;
+  try {
+    const ajv = new Ajv2020({ strict: false, allErrors: true });
+    for (const keyword of ANNOTATION_KEYWORDS) ajv.addKeyword({ keyword });
+    ajv.compile(doc);
+  } catch (err) {
+    errors.push(`config.schema.json does not compile as a JSON Schema: ${err.message}`);
+  }
+  return errors;
+}
+
+/** Both files together, including the cross-file check config-schema v1 §7.4. */
+export function validateManifest(requirements, configSchema) {
+  return [...validateConfigSchema(configSchema), ...validateRequirements(requirements, configSchema)];
+}

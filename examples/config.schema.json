@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Example bot configuration (abridged, fake values)",
+  "type": "object",
+  "required": [
+    "discord",
+    "publicBaseUrl",
+    "allowedGuildIds",
+    "masterKeys",
+    "gateway"
+  ],
+  "properties": {
+    "discord": {
+      "type": "object",
+      "required": [
+        "applicationId",
+        "publicKey",
+        "botToken",
+        "oauthClientId",
+        "oauthClientSecret",
+        "oauthRedirectUri"
+      ],
+      "properties": {
+        "applicationId": {
+          "title": "Application ID",
+          "type": "string",
+          "pattern": "^(?=[0-9]*[1-9])[0-9]{1,20}$",
+          "x-platform-filled": "discord.application.id"
+        },
+        "publicKey": {
+          "title": "Interactions public key",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "x-platform-filled": "discord.application.verify_key"
+        },
+        "botToken": {
+          "title": "Bot token",
+          "type": "string",
+          "minLength": 1,
+          "x-secret": true,
+          "x-platform-filled": "discord.bot_token"
+        },
+        "oauthClientId": {
+          "title": "OAuth2 client ID",
+          "type": "string",
+          "pattern": "^(?=[0-9]*[1-9])[0-9]{1,20}$",
+          "x-platform-filled": "discord.application.id"
+        },
+        "oauthClientSecret": {
+          "title": "OAuth2 client secret",
+          "description": "Discord Developer Portal > OAuth2 > Reset Secret.",
+          "type": "string",
+          "minLength": 1,
+          "x-secret": true
+        },
+        "oauthRedirectUri": {
+          "title": "OAuth2 redirect URI",
+          "type": "string",
+          "pattern": "^https://",
+          "x-platform-filled": "discord.oauth.redirect_uri"
+        }
+      }
+    },
+    "publicBaseUrl": {
+      "title": "Public base URL",
+      "type": "string",
+      "pattern": "^https://[^/]+$",
+      "x-platform-filled": "deployment.public_url"
+    },
+    "allowedGuildIds": {
+      "title": "Allowed guild IDs",
+      "description": "Servers the bot may be used in.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(?=[0-9]*[1-9])[0-9]{1,20}$"
+      }
+    },
+    "masterKeys": {
+      "title": "Encryption master keys",
+      "type": "array",
+      "minItems": 1,
+      "x-secret": true,
+      "x-generate": "versioned-key-32",
+      "items": {
+        "type": "object",
+        "required": [
+          "version",
+          "key"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9+/]{43}=$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "gateway": {
+      "type": "object",
+      "required": [
+        "publicKeys"
+      ],
+      "properties": {
+        "publicKeys": {
+          "title": "Gateway event signer public keys",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "x-platform-filled": "gateway.public_keys"
+        },
+        "toleranceSec": {
+          "title": "Signature time window (seconds)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "default": 300
+        }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "enum": [
+            "opt-out",
+            "opt-in"
+          ],
+          "default": "opt-out"
+        }
+      }
+    },
+    "stream": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "off",
+            "edit"
+          ],
+          "default": "off"
+        },
+        "editIntervalMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 60000,
+          "default": 1500
+        }
+      }
+    },
+    "timezone": {
+      "title": "IANA time zone",
+      "type": "string",
+      "minLength": 1,
+      "default": "UTC"
+    }
+  },
+  "description": "Only some fields are shown, so unknown fields are not rejected here."
+}

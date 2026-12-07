@@ -1,0 +1,164 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readJson, newAjv, errorsOf, requirementsChecks, permissionsBitfield } from "./helpers.mjs";
+
+const schema = readJson("schemas/requirements/v1.json");
+const example = readJson("examples/requirements.json");
+const exampleConfigSchema = readJson("examples/config.schema.json");
+const validate = newAjv().compile(schema);
+
+function variant(mutate) {
+  const doc = structuredClone(example);
+  mutate(doc);
+  return doc;
+}
+
+test("example requirements.json is valid", () => {
+  assert.ok(validate(example), errorsOf(validate));
+});
+
+test("example passes the deployer checks, together with the example config schema", () => {
+  assert.deepEqual(requirementsChecks(example, exampleConfigSchema), []);
+});
+
+test("minimal document (http only) is valid", () => {
+  const doc = { v: 1, kind: "js-module", http: { routes: [{ path: "/interactions", methods: ["POST"], role: "discord-interactions" }] } };
+  assert.ok(validate(doc), errorsOf(validate));
+});
+
+const valid = {
+  "x- extension at the top level": (d) => { d["x-note"] = { anything: true }; },
+  "root path": (d) => { d.http.routes.push({ path: "/", methods: ["GET"] }); },
+  "catch-all prefix": (d) => { d.http.routes.push({ path: "/*", methods: ["GET"] }); },
+  "path with sub-delims, colon and at": (d) => { d.http.routes.push({ path: "/a:b@c/d;e=f", methods: ["GET"] }); },
+  "cron with lists, ranges and steps": (d) => { d.schedule.cron = "*/15 0-6,12 1-31/2 */3 1-5"; },
+  "cron with leading zeros": (d) => { d.schedule.cron = "05 09 01 01 0"; },
+  "gateway with partial reasons in any order": (d) => { d.gateway.filter.reasons = ["dm", "mention"]; },
+  "install: guild with applications.commands only": (d) => { d.discord.install.guild = { scopes: ["applications.commands"] }; },
+  "install: guild with bot and empty permissions": (d) => { d.discord.install.guild = { scopes: ["bot"], permissions: [] }; },
+  "install: user only": (d) => { d.discord.install = { user: { scopes: ["applications.commands"] } }; },
+  "install: guild and user": (d) => { d.discord.install.user = { scopes: ["applications.commands"] }; },
+  "install: permission name not in the reference table (deployer check, not schema)": (d) => { d.discord.install.guild.permissions.push("SOME_FUTURE_PERMISSION"); },
+};
+for (const [name, mutate] of Object.entries(valid)) {
+  test(`accepts: ${name}`, () => {
+    const doc = variant(mutate);
+    assert.ok(validate(doc), errorsOf(validate));
+  });
+}
+
+const invalid = {
+  "v other than 1": (d) => { d.v = 2; },
+  "kind container (reserved)": (d) => { d.kind = "container"; },
+  "missing http": (d) => { delete d.http; },
+  "unknown top-level field": (d) => { d.timers = {}; },
+  "x- extension in a nested object": (d) => { d.queue["x-priority"] = 1; },
+  "unknown route field": (d) => { d.http.routes[0].public = true; },
+  "gateway without a gateway-events route": (d) => { d.http.routes = d.http.routes.filter((r) => r.role !== "gateway-events"); },
+  "gateway-events role on another path": (d) => { d.http.routes[1].path = "/hooks/gw"; },
+  "gateway-events role without POST": (d) => { d.http.routes[1].methods = ["GET"]; },
+  "discord-interactions role without POST": (d) => { d.http.routes[0].methods = ["GET"]; },
+  "discord-oauth-callback role without GET": (d) => { d.http.routes[2].methods = ["POST"]; },
+  "role used twice": (d) => { d.http.routes.push({ path: "/interactions2", methods: ["POST"], role: "discord-interactions" }); },
+  "role on a prefix route": (d) => { d.http.routes[0].path = "/interactions/*"; },
+  "path with query": (d) => { d.http.routes[3].path = "/preferences?x=1"; },
+  "wildcard in the middle": (d) => { d.http.routes[3].path = "/a/*/b"; },
+  "dot-dot segment": (d) => { d.http.routes[3].path = "/a/../b"; },
+  "dot segment": (d) => { d.http.routes[3].path = "/a/./b"; },
+  "empty segment": (d) => { d.http.routes[3].path = "/a//b"; },
+  "trailing slash": (d) => { d.http.routes[3].path = "/preferences/"; },
+  "percent-encoding": (d) => { d.http.routes[3].path = "/a%2Fb"; },
+  "space in path": (d) => { d.http.routes[3].path = "/a b"; },
+  "non-ASCII path": (d) => { d.http.routes[3].path = "/設定"; },
+  "unknown method": (d) => { d.http.routes[0].methods = ["FETCH"]; },
+  "dialect other than sqlite": (d) => { d.sql.dialect = "postgres"; },
+  "missing batchAtomic": (d) => { delete d.sql.batchAtomic; },
+  "batchAtomic false": (d) => { d.sql.batchAtomic = false; },
+  "removed features field": (d) => { d.sql.features = ["json1"]; },
+  "migration path escaping the package": (d) => { d.sql.migrations[0].path = "../evil.sql"; },
+  "absolute migration path": (d) => { d.sql.migrations[0].path = "/etc/evil.sql"; },
+  "uppercase sha256": (d) => { d.sql.migrations[0].sha256 = "A".repeat(64); },
+  "delivery other than at-least-once": (d) => { d.queue.delivery = "exactly-once"; },
+  "fractional delay": (d) => { d.queue.maxDelaySeconds = 1.5; },
+  "delay above 86400": (d) => { d.queue.maxDelaySeconds = 86401; },
+  "minJobMinutes above 60": (d) => { d.queue.minJobMinutes = 61; },
+  "missing minAttempts": (d) => { delete d.queue.minAttempts; },
+  "minAttempts 0": (d) => { d.queue.minAttempts = 0; },
+  "cron with six fields": (d) => { d.schedule.cron = "0 0 * * * *"; },
+  "cron with names": (d) => { d.schedule.cron = "0 0 * * MON"; },
+  "cron minute 60": (d) => { d.schedule.cron = "60 * * * *"; },
+  "cron out of range everywhere": (d) => { d.schedule.cron = "99 99 99 99 99"; },
+  "cron day-of-month 0": (d) => { d.schedule.cron = "0 0 0 * *"; },
+  "cron day-of-week 7": (d) => { d.schedule.cron = "0 0 * * 7"; },
+  "cron step 0": (d) => { d.schedule.cron = "*/0 * * * *"; },
+  "cron bare dashes": (d) => { d.schedule.cron = "- - - - -"; },
+  "cron empty list items": (d) => { d.schedule.cron = ", , , , ,"; },
+  "cron double space": (d) => { d.schedule.cron = "0  * * * *"; },
+  "unknown gateway event": (d) => { d.gateway.events.push("GUILD_CREATE"); },
+  "unknown forwarding reason": (d) => { d.gateway.filter.reasons.push("all"); },
+  "gateway protocol 2": (d) => { d.gateway.protocol = 2; },
+  "discord without install": (d) => { d.discord = {}; },
+  "unknown discord field": (d) => { d.discord.commands = []; },
+  "install with no context": (d) => { d.discord.install = {}; },
+  "unknown install context": (d) => { d.discord.install.channel = { scopes: ["bot"] }; },
+  "guild install without scopes": (d) => { delete d.discord.install.guild.scopes; },
+  "guild install with empty scopes": (d) => { d.discord.install.guild.scopes = []; },
+  "guild install with an unknown scope": (d) => { d.discord.install.guild.scopes.push("identify"); },
+  "guild install with duplicate scopes": (d) => { d.discord.install.guild.scopes.push("bot"); },
+  "guild permissions without the bot scope": (d) => { d.discord.install.guild.scopes = ["applications.commands"]; },
+  "permissions as a number": (d) => { d.discord.install.guild.permissions = 3072; },
+  "permissions as a numeric string": (d) => { d.discord.install.guild.permissions = ["3072"]; },
+  "lower-case permission name": (d) => { d.discord.install.guild.permissions.push("send_messages"); },
+  "duplicate permission name": (d) => { d.discord.install.guild.permissions.push("VIEW_CHANNEL"); },
+  "user install with the bot scope": (d) => { d.discord.install.user = { scopes: ["bot"] }; },
+  "user install with two scopes": (d) => { d.discord.install.user = { scopes: ["applications.commands", "applications.commands"] }; },
+  "user install with permissions": (d) => { d.discord.install.user = { scopes: ["applications.commands"], permissions: ["SEND_MESSAGES"] }; },
+  "unknown field in an install context": (d) => { d.discord.install.guild.integrationType = 0; },
+};
+for (const [name, mutate] of Object.entries(invalid)) {
+  test(`rejects: ${name}`, () => {
+    assert.equal(validate(variant(mutate)), false);
+  });
+}
+
+test("deployer checks: duplicate and mismatched migration names", () => {
+  const doc = variant((d) => {
+    d.sql.migrations[1].name = d.sql.migrations[0].name;
+  });
+  assert.ok(validate(doc), errorsOf(validate));
+  const errors = requirementsChecks(doc);
+  assert.ok(errors.some((e) => e.startsWith("duplicate migration name")), errors.join("; "));
+  assert.ok(errors.some((e) => e.includes("is not the last segment")), errors.join("; "));
+});
+
+test("deployer checks: reversed cron range", () => {
+  const doc = variant((d) => { d.schedule.cron = "0 5-1 * * *"; });
+  assert.ok(validate(doc), errorsOf(validate));
+  assert.deepEqual(requirementsChecks(doc), ["cron range 5-1 is reversed"]);
+});
+
+test("deployer checks: gateway needs exactly one gateway.public_keys field", () => {
+  const noKeys = structuredClone(exampleConfigSchema);
+  delete noKeys.properties.gateway.properties.publicKeys["x-platform-filled"];
+  assert.equal(requirementsChecks(example, noKeys).length, 1);
+  const withoutGateway = variant((d) => { delete d.gateway; });
+  assert.deepEqual(requirementsChecks(withoutGateway, noKeys), []);
+});
+
+test("example intents equal GUILDS | GUILD_MESSAGES | DIRECT_MESSAGES | MESSAGE_CONTENT", () => {
+  assert.equal(example.gateway.intents, (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15));
+});
+
+test("deployer checks: unknown permission name", () => {
+  const doc = variant((d) => { d.discord.install.guild.permissions.push("SOME_FUTURE_PERMISSION"); });
+  assert.ok(validate(doc), errorsOf(validate));
+  assert.deepEqual(requirementsChecks(doc), ["unknown Discord permission SOME_FUTURE_PERMISSION in discord.install.guild"]);
+});
+
+test("example permissions bitfield", () => {
+  // VIEW_CHANNEL 1<<10, SEND_MESSAGES 1<<11, SEND_MESSAGES_IN_THREADS 1<<38,
+  // CREATE_PUBLIC_THREADS 1<<35, READ_MESSAGE_HISTORY 1<<16, ADD_REACTIONS 1<<6
+  assert.equal(permissionsBitfield(example.discord.install.guild.permissions), "309237713984");
+  assert.equal(permissionsBitfield([]), "0");
+  assert.equal(permissionsBitfield(["BYPASS_SLOWMODE"]), (2n ** 52n).toString());
+});

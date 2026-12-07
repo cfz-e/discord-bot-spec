@@ -1,0 +1,43 @@
+{
+  "name": "discord-bot-spec",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Specifications and JSON Schemas shared by Discord bots and the platforms that deploy them, with the tools that generate and check a bot's requirements.json and config.schema.json.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "bin": {
+    "discord-bot-spec": "./bin/discord-bot-spec.mjs"
+  },
+  "exports": {
+    "./tools": {
+      "types": "./tools/index.d.mts",
+      "default": "./tools/index.mjs"
+    },
+    "./schemas/*": "./schemas/*",
+    "./test-vectors/*": "./test-vectors/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "tools",
+    "schemas",
+    "spec",
+    "test-vectors",
+    "examples"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "prepare": "node scripts/prepare.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7"
+  }
+}

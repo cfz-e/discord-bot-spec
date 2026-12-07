@@ -1,0 +1,354 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cfz-e.github.io/discord-bot-spec/schemas/config-schema/v1.json",
+  "title": "Bot config schema v1 (meta schema)",
+  "description": "Validates a bot's config.schema.json: a self-contained JSON Schema 2020-12 document for an object, plus the x-secret, x-generate and x-platform-filled annotations. Rules this schema cannot express are listed under 'Deployer checks' in spec/config-schema/v1.md.",
+  "allOf": [
+    {
+      "$ref": "#/$defs/annotatedSchema"
+    }
+  ],
+  "type": "object",
+  "required": [
+    "$schema",
+    "type"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "type": {
+      "const": "object"
+    }
+  },
+  "$defs": {
+    "annotatedSchema": {
+      "$id": "https://cfz-e.github.io/discord-bot-spec/schemas/config-schema/v1/annotated-schema.json",
+      "$dynamicAnchor": "meta",
+      "description": "JSON Schema 2020-12 with the config-schema v1 rules. Applied recursively to every subschema through the 2020-12 meta schema's $dynamicRef.",
+      "allOf": [
+        {
+          "$ref": "https://json-schema.org/draft/2020-12/schema"
+        },
+        {
+          "$ref": "#/$defs/selfContained"
+        },
+        {
+          "$ref": "#/$defs/secretRules"
+        },
+        {
+          "$ref": "#/$defs/generateRules"
+        },
+        {
+          "$ref": "#/$defs/platformFilledRules"
+        }
+      ],
+      "propertyNames": {
+        "description": "Only the three annotation keywords of this specification may start with x-; anything else (for example a misspelled x-secrets) is rejected.",
+        "not": {
+          "pattern": "^x-(?!(?:secret|generate|platform-filled)$)"
+        }
+      },
+      "properties": {
+        "x-secret": {
+          "description": "The value (the whole subtree) is a secret. Absent means not secret.",
+          "const": true
+        },
+        "x-generate": {
+          "description": "The deployer generates the value once per deployment.",
+          "enum": [
+            "random-32",
+            "versioned-key-32"
+          ]
+        },
+        "x-platform-filled": {
+          "description": "The deployer fills the value from a well-known source. Only values in this list are allowed.",
+          "enum": [
+            "discord.application.id",
+            "discord.application.verify_key",
+            "discord.bot_token",
+            "discord.oauth.redirect_uri",
+            "deployment.public_url",
+            "gateway.public_keys"
+          ]
+        }
+      },
+      "$defs": {
+        "selfContained": {
+          "description": "References stay inside the document; no keyword may change the base URI or add anchors.",
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "$ref": {
+                "type": "string",
+                "pattern": "^#"
+              },
+              "$dynamicRef": {
+                "type": "string",
+                "pattern": "^#"
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "$id"
+                  ]
+                },
+                {
+                  "required": [
+                    "$anchor"
+                  ]
+                },
+                {
+                  "required": [
+                    "$dynamicAnchor"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "secretRules": {
+          "if": {
+            "type": "object",
+            "required": [
+              "x-secret"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/secretSubtree"
+          }
+        },
+        "secretSubtree": {
+          "description": "Inside a secret subtree: no literal values (default, examples, const, enum) and no references, at any depth.",
+          "if": {
+            "type": "object"
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "default"
+                  ]
+                },
+                {
+                  "required": [
+                    "examples"
+                  ]
+                },
+                {
+                  "required": [
+                    "const"
+                  ]
+                },
+                {
+                  "required": [
+                    "enum"
+                  ]
+                },
+                {
+                  "required": [
+                    "$ref"
+                  ]
+                },
+                {
+                  "required": [
+                    "$dynamicRef"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "properties": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/secretSubtree"
+                }
+              },
+              "patternProperties": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/secretSubtree"
+                }
+              },
+              "dependentSchemas": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/secretSubtree"
+                }
+              },
+              "$defs": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/secretSubtree"
+                }
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "unevaluatedProperties": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "propertyNames": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "items": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "prefixItems": {
+                "items": {
+                  "$ref": "#/$defs/secretSubtree"
+                }
+              },
+              "unevaluatedItems": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "contains": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "allOf": {
+                "items": {
+                  "$ref": "#/$defs/secretSubtree"
+                }
+              },
+              "anyOf": {
+                "items": {
+                  "$ref": "#/$defs/secretSubtree"
+                }
+              },
+              "oneOf": {
+                "items": {
+                  "$ref": "#/$defs/secretSubtree"
+                }
+              },
+              "not": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "if": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "then": {
+                "$ref": "#/$defs/secretSubtree"
+              },
+              "else": {
+                "$ref": "#/$defs/secretSubtree"
+              }
+            }
+          }
+        },
+        "generateRules": {
+          "if": {
+            "type": "object",
+            "required": [
+              "x-generate"
+            ]
+          },
+          "then": {
+            "required": [
+              "x-secret",
+              "type"
+            ],
+            "not": {
+              "required": [
+                "x-platform-filled"
+              ]
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "x-generate": {
+                      "const": "random-32"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "type": {
+                      "const": "string"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "x-generate": {
+                      "const": "versioned-key-32"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "type": {
+                      "const": "array"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "platformFilledRules": {
+          "if": {
+            "type": "object",
+            "required": [
+              "x-platform-filled"
+            ]
+          },
+          "then": {
+            "required": [
+              "type"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "x-platform-filled": {
+                      "const": "gateway.public_keys"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "type": {
+                      "const": "array"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "type": {
+                      "const": "string"
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "x-platform-filled": {
+                      "const": "discord.bot_token"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "x-secret"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "x-secret"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

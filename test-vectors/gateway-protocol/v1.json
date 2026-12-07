@@ -1,0 +1,416 @@
+{
+  "WARNING": "TEST ONLY — never use in production. This Ed25519 key pair is published and fixed; it exists only to produce these conformance vectors. A deployment that trusts this public key, or signs with this private key, is insecure.",
+  "protocol": "Gateway event webhook protocol v1",
+  "spec": "Gateway event webhook protocol v1",
+  "algorithm": "Ed25519",
+  "signed_message": "UTF-8(timestamp + body)",
+  "signature_encoding": "hex (lowercase, 64 bytes)",
+  "public_key_encoding": "hex (32-byte raw, same as Discord public key)",
+  "private_key_encoding": "base64 (PKCS#8 DER)",
+  "tolerance_sec": 300,
+  "now_sec": 1765000000,
+  "test_keys": {
+    "WARNING": "TEST ONLY — never use in production",
+    "private_key_pkcs8_base64": "MC4CAQAwBQYDK2VwBCIEIBC9IQbT3zVS7DO7HzK9PfXuhiRNUhV5/rCJYYOHQVyh",
+    "public_key_hex": "74ed0d95edada8c4bcf72680a8d8f3a16177bf5dbddb4c2f9b3ff9c6cd93cc6d",
+    "wrong_public_key_hex": "8935baf5528bf553afffe40d2875d918bfef76965bf18eca9ee78d9720055692"
+  },
+  "vectors": [
+    {
+      "name": "message_create_mention",
+      "type": "MESSAGE_CREATE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_CREATE:100000000000000101",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_CREATE",
+        "reason": "mention",
+        "seq": 42,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000101",
+          "channel_id": "100000000000000010",
+          "guild_id": "100000000000000030",
+          "type": 0,
+          "content": "<@100000000000000050> hello 你好",
+          "author": {
+            "id": "100000000000000040",
+            "username": "test-user",
+            "bot": false
+          },
+          "mentions": [
+            {
+              "id": "100000000000000050",
+              "username": "test-bot",
+              "bot": true
+            }
+          ],
+          "timestamp": "2025-12-06T05:46:40.000000+00:00",
+          "edited_timestamp": null
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hello 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "timestamp": "1765000000",
+      "signature": "e0a3496c6f09041e8253d0d9470cba663a98b5afe0083d9056e1e06412994e03c9e1d91932669203c3e83fe898acace43681c70371e0f7e6dd7c43af90622c02",
+      "expected_event_id": "100000000000000001:MESSAGE_CREATE:100000000000000101"
+    },
+    {
+      "name": "message_create_reply",
+      "type": "MESSAGE_CREATE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_CREATE:100000000000000102",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_CREATE",
+        "reason": "reply",
+        "seq": 43,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000102",
+          "channel_id": "100000000000000010",
+          "guild_id": "100000000000000030",
+          "type": 19,
+          "content": "follow-up",
+          "author": {
+            "id": "100000000000000040",
+            "username": "test-user",
+            "bot": false
+          },
+          "mentions": [],
+          "message_reference": {
+            "type": 0,
+            "message_id": "100000000000000099",
+            "channel_id": "100000000000000010"
+          },
+          "referenced_message": {
+            "id": "100000000000000099",
+            "author": {
+              "id": "100000000000000050",
+              "bot": true
+            }
+          },
+          "timestamp": "2025-12-06T05:46:41.000000+00:00",
+          "edited_timestamp": null
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000102\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"reply\",\"seq\":43,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000102\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":19,\"content\":\"follow-up\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[],\"message_reference\":{\"type\":0,\"message_id\":\"100000000000000099\",\"channel_id\":\"100000000000000010\"},\"referenced_message\":{\"id\":\"100000000000000099\",\"author\":{\"id\":\"100000000000000050\",\"bot\":true}},\"timestamp\":\"2025-12-06T05:46:41.000000+00:00\",\"edited_timestamp\":null}}",
+      "timestamp": "1765000000",
+      "signature": "5dfc0d839155fce7836b94f5442874a6fdfc8d6b1176787da886941d39f847fe362082a0cba6c3c7fb6145bf69d79de7b327bc015d9ba2f839e02a4a1b9e8406",
+      "expected_event_id": "100000000000000001:MESSAGE_CREATE:100000000000000102"
+    },
+    {
+      "name": "message_create_thread",
+      "type": "MESSAGE_CREATE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_CREATE:100000000000000103",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_CREATE",
+        "reason": "thread",
+        "seq": 44,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000103",
+          "channel_id": "100000000000000020",
+          "guild_id": "100000000000000030",
+          "type": 0,
+          "content": "in thread",
+          "author": {
+            "id": "100000000000000040",
+            "username": "test-user",
+            "bot": false
+          },
+          "mentions": [],
+          "timestamp": "2025-12-06T05:46:42.000000+00:00",
+          "edited_timestamp": null
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000103\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"thread\",\"seq\":44,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000103\",\"channel_id\":\"100000000000000020\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"in thread\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[],\"timestamp\":\"2025-12-06T05:46:42.000000+00:00\",\"edited_timestamp\":null}}",
+      "timestamp": "1765000000",
+      "signature": "c1650a3ed1d61df6aa002e77d4faa11f505a5c4dd36f604e690edd8ce3ab48ef0e67dccd4ef4c38832d495b5b8c33038f97dca8632cad3bf353b0e4acddbd107",
+      "expected_event_id": "100000000000000001:MESSAGE_CREATE:100000000000000103"
+    },
+    {
+      "name": "message_update",
+      "note": "edited_timestamp uses Discord's original string (with microseconds and +00:00), not normalized",
+      "type": "MESSAGE_UPDATE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_UPDATE:100000000000000103:2025-12-06T05:47:00.123456+00:00",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_UPDATE",
+        "reason": "thread",
+        "seq": 45,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000103",
+          "channel_id": "100000000000000020",
+          "guild_id": "100000000000000030",
+          "content": "in thread (edited)",
+          "author": {
+            "id": "100000000000000040",
+            "username": "test-user",
+            "bot": false
+          },
+          "edited_timestamp": "2025-12-06T05:47:00.123456+00:00"
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_UPDATE:100000000000000103:2025-12-06T05:47:00.123456+00:00\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_UPDATE\",\"reason\":\"thread\",\"seq\":45,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000103\",\"channel_id\":\"100000000000000020\",\"guild_id\":\"100000000000000030\",\"content\":\"in thread (edited)\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"edited_timestamp\":\"2025-12-06T05:47:00.123456+00:00\"}}",
+      "timestamp": "1765000000",
+      "signature": "fb5560634bf06d89e2c726cb8e70717aa197a44471e903460b9e68add3fc154e630718e40a2b4c9d41f727cb21261ce599794d50d5484cb5d00e458de37c6804",
+      "expected_event_id": "100000000000000001:MESSAGE_UPDATE:100000000000000103:2025-12-06T05:47:00.123456+00:00"
+    },
+    {
+      "name": "message_delete",
+      "type": "MESSAGE_DELETE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_DELETE:100000000000000103",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_DELETE",
+        "reason": "thread",
+        "seq": 46,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000103",
+          "channel_id": "100000000000000020",
+          "guild_id": "100000000000000030"
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_DELETE:100000000000000103\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_DELETE\",\"reason\":\"thread\",\"seq\":46,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000103\",\"channel_id\":\"100000000000000020\",\"guild_id\":\"100000000000000030\"}}",
+      "timestamp": "1765000000",
+      "signature": "c289c75e742cd0cc968022eb7c583b834eb426b0556029c1ad2f01eb7c0bd48ec02071e748485d77529b9d4209210e974a77f695dbdc45e38e792a1844ec1203",
+      "expected_event_id": "100000000000000001:MESSAGE_DELETE:100000000000000103"
+    },
+    {
+      "name": "message_delete_bulk",
+      "note": "ids are deliberately unsorted and of different lengths; before hashing they are sorted numerically (BigInt) in ascending order and joined with \",\" (no whitespace)",
+      "type": "MESSAGE_DELETE_BULK",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_DELETE_BULK:100000000000000020:c6da475ed2de0eefbe1d78b7dd929e5bbe116644e57109f45cfb1bdb98b5a77a",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_DELETE_BULK",
+        "reason": "thread",
+        "seq": 47,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "ids": [
+            "100000000000000205",
+            "99999999999999999",
+            "100000000000000201",
+            "1000000000000000300"
+          ],
+          "channel_id": "100000000000000020",
+          "guild_id": "100000000000000030"
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_DELETE_BULK:100000000000000020:c6da475ed2de0eefbe1d78b7dd929e5bbe116644e57109f45cfb1bdb98b5a77a\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_DELETE_BULK\",\"reason\":\"thread\",\"seq\":47,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"ids\":[\"100000000000000205\",\"99999999999999999\",\"100000000000000201\",\"1000000000000000300\"],\"channel_id\":\"100000000000000020\",\"guild_id\":\"100000000000000030\"}}",
+      "timestamp": "1765000000",
+      "signature": "2f7e15feeabed74e944e0ff21313864145aa3fdc7f2be154aed8b3ddb2f6bf6e6145fc60a4caa9c104b3fb5378ba49f659fdd903cdf35389706197fcd5013808",
+      "expected_event_id": "100000000000000001:MESSAGE_DELETE_BULK:100000000000000020:c6da475ed2de0eefbe1d78b7dd929e5bbe116644e57109f45cfb1bdb98b5a77a",
+      "bulk_hash_input": "99999999999999999,100000000000000201,100000000000000205,1000000000000000300"
+    },
+    {
+      "name": "thread_delete",
+      "type": "THREAD_DELETE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:THREAD_DELETE:100000000000000020",
+        "app_id": "100000000000000001",
+        "type": "THREAD_DELETE",
+        "reason": "thread",
+        "seq": 48,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000020",
+          "guild_id": "100000000000000030",
+          "parent_id": "100000000000000010",
+          "type": 11
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:THREAD_DELETE:100000000000000020\",\"app_id\":\"100000000000000001\",\"type\":\"THREAD_DELETE\",\"reason\":\"thread\",\"seq\":48,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000020\",\"guild_id\":\"100000000000000030\",\"parent_id\":\"100000000000000010\",\"type\":11}}",
+      "timestamp": "1765000000",
+      "signature": "b96d1afb5dca6d7cab8fc65759413699ca91602dc0d0182d63746d8272e1cfc8c54bf47577555cf576a5de42ee7418dacdba3cb225730410f0a7c5da8829730c",
+      "expected_event_id": "100000000000000001:THREAD_DELETE:100000000000000020"
+    },
+    {
+      "name": "dm_message_create",
+      "note": "direct message: data has no guild_id",
+      "type": "MESSAGE_CREATE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_CREATE:100000000000000301",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_CREATE",
+        "reason": "dm",
+        "seq": 49,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000301",
+          "channel_id": "100000000000000060",
+          "type": 0,
+          "content": "hi in DM 私訊",
+          "author": {
+            "id": "100000000000000040",
+            "username": "test-user",
+            "bot": false
+          },
+          "mentions": [],
+          "timestamp": "2025-12-06T05:48:00.000000+00:00",
+          "edited_timestamp": null
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000301\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"dm\",\"seq\":49,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000301\",\"channel_id\":\"100000000000000060\",\"type\":0,\"content\":\"hi in DM 私訊\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[],\"timestamp\":\"2025-12-06T05:48:00.000000+00:00\",\"edited_timestamp\":null}}",
+      "timestamp": "1765000000",
+      "signature": "f076a86843384935363fc4fba7481003b2741e817205bdf297a3052fad0c1b7e53b920d0d508484f02d4eae882619d37a5ca44f6a931391e51460644bbbe0302",
+      "expected_event_id": "100000000000000001:MESSAGE_CREATE:100000000000000301"
+    },
+    {
+      "name": "dm_message_update",
+      "note": "direct message: data has no guild_id",
+      "type": "MESSAGE_UPDATE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_UPDATE:100000000000000301:2025-12-06T05:48:30.654321+00:00",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_UPDATE",
+        "reason": "dm",
+        "seq": 50,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000301",
+          "channel_id": "100000000000000060",
+          "content": "hi in DM 私訊 (edited)",
+          "author": {
+            "id": "100000000000000040",
+            "username": "test-user",
+            "bot": false
+          },
+          "edited_timestamp": "2025-12-06T05:48:30.654321+00:00"
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_UPDATE:100000000000000301:2025-12-06T05:48:30.654321+00:00\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_UPDATE\",\"reason\":\"dm\",\"seq\":50,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000301\",\"channel_id\":\"100000000000000060\",\"content\":\"hi in DM 私訊 (edited)\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"edited_timestamp\":\"2025-12-06T05:48:30.654321+00:00\"}}",
+      "timestamp": "1765000000",
+      "signature": "4e10f42bceb484652bc390167c90f70e7f5477f15a2ae2d125997c4c2e99762f960f0b7e61acf0d5c0cc85ba383d7b1b9cfc3d0bc0a7184c9b90a590ea9d220b",
+      "expected_event_id": "100000000000000001:MESSAGE_UPDATE:100000000000000301:2025-12-06T05:48:30.654321+00:00"
+    },
+    {
+      "name": "dm_message_delete",
+      "note": "direct message: data has no guild_id",
+      "type": "MESSAGE_DELETE",
+      "envelope": {
+        "v": 1,
+        "id": "100000000000000001:MESSAGE_DELETE:100000000000000301",
+        "app_id": "100000000000000001",
+        "type": "MESSAGE_DELETE",
+        "reason": "dm",
+        "seq": 51,
+        "received_at": "2025-12-06T05:46:39.000Z",
+        "data": {
+          "id": "100000000000000301",
+          "channel_id": "100000000000000060"
+        }
+      },
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_DELETE:100000000000000301\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_DELETE\",\"reason\":\"dm\",\"seq\":51,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000301\",\"channel_id\":\"100000000000000060\"}}",
+      "timestamp": "1765000000",
+      "signature": "6ba5af85ac2f29173d4139fee676dd4b15d252bc5c68266978a7fbf41bf9f272ac5c90d52b58394af96136ca89f487be0330cbe6c56ce50207bf13d8e4be4500",
+      "expected_event_id": "100000000000000001:MESSAGE_DELETE:100000000000000301"
+    }
+  ],
+  "verify_cases": [
+    {
+      "name": "key_rotation_second_key_matches",
+      "public_keys": [
+        "8935baf5528bf553afffe40d2875d918bfef76965bf18eca9ee78d9720055692",
+        "74ed0d95edada8c4bcf72680a8d8f3a16177bf5dbddb4c2f9b3ff9c6cd93cc6d"
+      ],
+      "timestamp": "1765000000",
+      "signature": "e0a3496c6f09041e8253d0d9470cba663a98b5afe0083d9056e1e06412994e03c9e1d91932669203c3e83fe898acace43681c70371e0f7e6dd7c43af90622c02",
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hello 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "now_sec": 1765000000,
+      "expected": true
+    },
+    {
+      "name": "timestamp_at_window_edge",
+      "note": "timestamp = now_sec - 300 (the window includes its edge)",
+      "public_keys": [
+        "74ed0d95edada8c4bcf72680a8d8f3a16177bf5dbddb4c2f9b3ff9c6cd93cc6d"
+      ],
+      "timestamp": "1764999700",
+      "signature": "3e6e0defe9c9f3aa0fb4265de2ae82b44a491f206a3abe129c31be562d4c75d27e96bbb26ecc7bfdb876cd3694106c495d4bc53449c3a34cb03f0cb6ae72840c",
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hello 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "now_sec": 1765000000,
+      "expected": true
+    },
+    {
+      "name": "tampered_body",
+      "public_keys": [
+        "74ed0d95edada8c4bcf72680a8d8f3a16177bf5dbddb4c2f9b3ff9c6cd93cc6d"
+      ],
+      "timestamp": "1765000000",
+      "signature": "e0a3496c6f09041e8253d0d9470cba663a98b5afe0083d9056e1e06412994e03c9e1d91932669203c3e83fe898acace43681c70371e0f7e6dd7c43af90622c02",
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hellO 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "now_sec": 1765000000,
+      "expected": false
+    },
+    {
+      "name": "expired_timestamp",
+      "note": "timestamp = now_sec - 301; the signature itself is valid",
+      "public_keys": [
+        "74ed0d95edada8c4bcf72680a8d8f3a16177bf5dbddb4c2f9b3ff9c6cd93cc6d"
+      ],
+      "timestamp": "1764999699",
+      "signature": "a2eaef9c058fa697f9c9417aabc8dce8e814481515667febc3d3c51429730bb00eba71705f013a28325ed9d53a72a5e4291bd24fd5614cb52dabb1c9f8a8ef0a",
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hello 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "now_sec": 1765000000,
+      "expected": false
+    },
+    {
+      "name": "future_timestamp",
+      "note": "timestamp = now_sec + 301; the signature itself is valid",
+      "public_keys": [
+        "74ed0d95edada8c4bcf72680a8d8f3a16177bf5dbddb4c2f9b3ff9c6cd93cc6d"
+      ],
+      "timestamp": "1765000301",
+      "signature": "27c7370bf6f0c5b653aa7708ca05c1774ebc678ca13c4e9baf75096ab943345efe36df67df0fb7a5290f4d0296f46a931e6ac32c8450f7afec5830a98ce8b802",
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hello 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "now_sec": 1765000000,
+      "expected": false
+    },
+    {
+      "name": "wrong_public_key",
+      "public_keys": [
+        "8935baf5528bf553afffe40d2875d918bfef76965bf18eca9ee78d9720055692"
+      ],
+      "timestamp": "1765000000",
+      "signature": "e0a3496c6f09041e8253d0d9470cba663a98b5afe0083d9056e1e06412994e03c9e1d91932669203c3e83fe898acace43681c70371e0f7e6dd7c43af90622c02",
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hello 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "now_sec": 1765000000,
+      "expected": false
+    },
+    {
+      "name": "malformed_signature_hex",
+      "public_keys": [
+        "74ed0d95edada8c4bcf72680a8d8f3a16177bf5dbddb4c2f9b3ff9c6cd93cc6d"
+      ],
+      "timestamp": "1765000000",
+      "signature": "zza3496c6f09041e8253d0d9470cba663a98b5afe0083d9056e1e06412994e03c9e1d91932669203c3e83fe898acace43681c70371e0f7e6dd7c43af90622c02",
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hello 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "now_sec": 1765000000,
+      "expected": false
+    },
+    {
+      "name": "timestamp_reused_with_other_signature",
+      "note": "the header timestamp was changed, but the signature was made over the original timestamp",
+      "public_keys": [
+        "74ed0d95edada8c4bcf72680a8d8f3a16177bf5dbddb4c2f9b3ff9c6cd93cc6d"
+      ],
+      "timestamp": "1765000001",
+      "signature": "e0a3496c6f09041e8253d0d9470cba663a98b5afe0083d9056e1e06412994e03c9e1d91932669203c3e83fe898acace43681c70371e0f7e6dd7c43af90622c02",
+      "body": "{\"v\":1,\"id\":\"100000000000000001:MESSAGE_CREATE:100000000000000101\",\"app_id\":\"100000000000000001\",\"type\":\"MESSAGE_CREATE\",\"reason\":\"mention\",\"seq\":42,\"received_at\":\"2025-12-06T05:46:39.000Z\",\"data\":{\"id\":\"100000000000000101\",\"channel_id\":\"100000000000000010\",\"guild_id\":\"100000000000000030\",\"type\":0,\"content\":\"<@100000000000000050> hello 你好\",\"author\":{\"id\":\"100000000000000040\",\"username\":\"test-user\",\"bot\":false},\"mentions\":[{\"id\":\"100000000000000050\",\"username\":\"test-bot\",\"bot\":true}],\"timestamp\":\"2025-12-06T05:46:40.000000+00:00\",\"edited_timestamp\":null}}",
+      "now_sec": 1765000000,
+      "expected": false
+    }
+  ]
+}
