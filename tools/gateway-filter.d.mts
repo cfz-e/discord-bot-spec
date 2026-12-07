@@ -3,9 +3,9 @@
 
 /** One gateway filter rules v1 rule. */
 export interface GatewayRule {
-  name: string;
-  events: string[];
-  when: string;
+  readonly name: string;
+  readonly events: readonly string[];
+  readonly when: string;
 }
 
 /** The `bot` variable of gateway filter rules v1 §4. */
