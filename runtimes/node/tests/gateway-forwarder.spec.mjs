@@ -3,6 +3,8 @@ import { createPublicKey, verify } from "node:crypto";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createForwarder, createLogger, createOutbox, createSigner, createTracker, openDatabase } from "../src/index.mjs";
+import { DEFAULT_TRACKING_BOUND } from "../src/gateway/tracking.mjs";
+import { FILTER_COST } from "../../../tools/gateway-filter.mjs";
 import { generateKeyPairSync } from "node:crypto";
 import { APP_ID, BOT_USER_ID, collectLogs, createFakeTimers, readVector, tempDir } from "./helpers.mjs";
 
@@ -116,6 +118,27 @@ test("tracking: retention, the eviction bound, persistence and a different bot u
   assert.equal(tracker.sizes().dmChannels, 0);
   db.close();
   assert.throws(() => createTracker({ db: openDatabase(":memory:"), maxEntries: 999 }), /at least 1000/);
+});
+
+test("tracking: the default bound is the 5000 entries the filter cost model assumes (§3.3)", (t) => {
+  assert.equal(DEFAULT_TRACKING_BOUND, 5000);
+  assert.equal(DEFAULT_TRACKING_BOUND, FILTER_COST.trackedEntries);
+  const db = memDb(t);
+  const clock = createFakeTimers();
+  const tracker = createTracker({ db, tracking: TRACKING, now: clock.now });
+  tracker.setUser(BOT_USER_ID);
+  for (let i = 0; i < 5003; i++) {
+    clock.set(clock.now() + 1);
+    tracker.apply("MESSAGE_CREATE", { channel_id: String(200000000000000000n + BigInt(i)), author: { id: "1" } });
+  }
+  assert.equal(tracker.sizes().dmChannels, 5000);
+  tracker.flush();
+  // State saved under a larger bound is cut to the current one when loaded, newest kept.
+  const smaller = createTracker({ db, tracking: TRACKING, now: clock.now, maxEntries: 1000 });
+  assert.equal(smaller.sizes().dmChannels, 1000);
+  assert.equal(smaller.facts({}).dm_channels.includes("200000000000005002"), true);
+  assert.equal(smaller.facts({}).dm_channels.includes("200000000000004002"), false);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM tracked_dm_channels").get().n, 1000);
 });
 
 test("events are signed per gateway protocol v1 and delivered through the outbox", async (t) => {

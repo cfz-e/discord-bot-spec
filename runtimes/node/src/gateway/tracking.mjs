@@ -2,15 +2,20 @@
 // owned threads (archived flag, parent_id), DM channels and the bot's managed roles per guild.
 //
 // - Entries are kept for at least the declared number of days after the last event (§5) and
-//   pruned after that; the bound per kind is `maxEntries` (default 10000, never below 1000),
-//   evicting the entries seen longest ago first.
+//   pruned after that; the bound per kind is `maxEntries` (default 5000, the number of tracked
+//   threads and DM channels the cost model of §3.3 assumes; never below 1000), evicting the
+//   entries seen longest ago first.
 // - State belongs to one bot user: when READY reports another user id, the state is cleared (§5:
 //   one bot's state is never visible to another bot's rules).
 // - Only snowflake ids are stored, so no key can collide with an object built-in.
+import { FILTER_COST } from "../../../../tools/gateway-filter.mjs";
 import { isSnowflake } from "../util.mjs";
 
 const DAY_MS = 24 * 3600_000;
 export const MIN_TRACKING_BOUND = 1000;
+// §3.3 assumes at most this many entries in bot.threads and in bot.dm_channels; a larger bound can
+// make a rule cost more than the deployer check computed.
+export const DEFAULT_TRACKING_BOUND = FILTER_COST.trackedEntries;
 // Refreshing an entry writes to SQLite at most this often (memory is always current).
 const REFRESH_WRITE_MS = 60_000;
 
@@ -20,7 +25,7 @@ CREATE TABLE IF NOT EXISTS tracked_dm_channels (channel_id TEXT PRIMARY KEY, las
 CREATE TABLE IF NOT EXISTS managed_roles (guild_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY (guild_id, role_id));
 CREATE TABLE IF NOT EXISTS runtime_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`;
 
-export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEntries = 10_000 }) {
+export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEntries = DEFAULT_TRACKING_BOUND }) {
   if (maxEntries < MIN_TRACKING_BOUND) throw new Error(`the tracking bound must be at least ${MIN_TRACKING_BOUND} (gateway filter rules v1 §5)`);
   db.exec(TABLES);
   const threadsOn = Boolean(tracking.threads);
@@ -58,6 +63,9 @@ export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEn
       if (!roles.has(r.guild_id)) roles.set(r.guild_id, new Set());
       roles.get(r.guild_id).add(r.role_id);
     }
+    // State saved under a larger bound (an earlier default or option) is cut down at once.
+    evict(threads, q.delThread);
+    evict(dms, q.delDm);
     threadsView = null;
     dmView = null;
   }

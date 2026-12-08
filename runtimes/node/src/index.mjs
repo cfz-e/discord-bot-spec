@@ -10,7 +10,7 @@ import { buildBody, createSigner, eventId, loadOrCreateSigningKey, rawMember, ra
 import { createForwarder } from "./gateway/forwarder.mjs";
 import { createOutbox } from "./gateway/outbox.mjs";
 import { createGatewaySession, discordGet } from "./gateway/session.mjs";
-import { createTracker } from "./gateway/tracking.mjs";
+import { createTracker, DEFAULT_TRACKING_BOUND } from "./gateway/tracking.mjs";
 import { GATEWAY_EVENTS_PATH, createHttpServer, matchRoute, requestPath } from "./http.mjs";
 import { createLogger } from "./logger.mjs";
 import { loadBotPackage } from "./package-loader.mjs";
@@ -319,7 +319,7 @@ export async function startRuntime(options) {
 
     if (requirements.gateway) {
       const g = requirements.gateway;
-      tracker = createTracker({ db: runtimeDb, tracking: g.tracking ?? {}, now, maxEntries: o.maxTrackedEntries ?? 10_000 });
+      tracker = createTracker({ db: runtimeDb, tracking: g.tracking ?? {}, now, maxEntries: o.maxTrackedEntries ?? DEFAULT_TRACKING_BOUND });
       closers.push(() => tracker.flush());
       // Delivered in-process: a private channel to the gateway-events route (requirements v1 §3).
       outbox = createOutbox({
