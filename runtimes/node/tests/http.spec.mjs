@@ -3,6 +3,7 @@ import { request as httpRequest } from "node:http";
 import { test } from "node:test";
 import { createHttpServer, createLogger, matchRoute, requestPath } from "../src/index.mjs";
 import { isGatewayEventsPath } from "../src/http.mjs";
+import { createBackground } from "../src/background.mjs";
 import { collectLogs } from "./helpers.mjs";
 
 const ROUTES = [
@@ -202,4 +203,37 @@ test("concurrent requests at the bot are capped (503) and maxConnections is set"
   assert.equal((await a).status, 200);
   assert.equal((await b).status, 200);
   assert.equal((await raw(port, { path: "/settings" })).status, 200);
+});
+
+test("js-module v1 §3.3: fetch gets ctx.waitUntil and the response does not wait for the background work", async (t) => {
+  let release;
+  let ctxSeen;
+  const background = createBackground({ log: createLogger({ write: () => {} }) });
+  const { port } = await serve(
+    t,
+    ROUTES,
+    async (_req, ctx) => {
+      ctxSeen = ctx;
+      ctx.waitUntil(new Promise((r) => (release = r)));
+      return new Response("done");
+    },
+    { background },
+  );
+  const res = await raw(port, { path: "/settings" });
+  assert.equal(res.status, 200);
+  assert.equal(typeof ctxSeen?.waitUntil, "function");
+  assert.equal(background.pending, 1);
+  release();
+  await background.drain();
+  assert.equal(background.pending, 0);
+});
+
+test("without a background tracker, fetch is called with the request only", async (t) => {
+  let args;
+  const { port } = await serve(t, ROUTES, async (...a) => {
+    args = a;
+    return new Response("ok");
+  });
+  await raw(port, { path: "/settings" });
+  assert.equal(args.length, 1);
 });

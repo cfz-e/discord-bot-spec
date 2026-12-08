@@ -154,7 +154,7 @@ async function writeResponse(req, res, response) {
 /**
  * Creates the server. `getApp()` returns the bot's app; `publicUrl` is the deployment origin.
  */
-export function createHttpServer({ routes, publicUrl, getApp, log, maxBodyBytes = 1024 * 1024, requestTimeoutMs = 60_000, maxConnections = HTTP_DEFAULTS.maxConnections, maxConcurrentRequests = HTTP_DEFAULTS.maxConcurrentRequests }) {
+export function createHttpServer({ routes, publicUrl, getApp, log, background, maxBodyBytes = 1024 * 1024, requestTimeoutMs = 60_000, maxConnections = HTTP_DEFAULTS.maxConnections, maxConcurrentRequests = HTTP_DEFAULTS.maxConcurrentRequests }) {
   const publicURL = new URL(publicUrl);
   const origin = publicURL.origin;
   const host = publicURL.host;
@@ -222,7 +222,8 @@ export function createHttpServer({ routes, publicUrl, getApp, log, maxBodyBytes 
 
     let response;
     try {
-      response = await getApp().fetch(request);
+      // js-module v1 §3.3: `ctx.waitUntil` when the runtime keeps background work running.
+      response = await (background ? getApp().fetch(request, background.context()) : getApp().fetch(request));
       if (!(response instanceof Response)) throw new TypeError("app.fetch did not resolve to a Response");
     } catch (err) {
       // js-module v1 §3.2: 500, logged without the request body (or the query string).
