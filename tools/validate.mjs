@@ -11,7 +11,7 @@ const Ajv2020 = Ajv2020Module.default ?? Ajv2020Module;
 export const MAX_REQUIREMENTS_BYTES = 256 * 1024;
 
 /** The three annotation keywords of config-schema v1 (§3–§5). */
-export const ANNOTATION_KEYWORDS = Object.freeze(["x-secret", "x-generate", "x-platform-filled"]);
+export const ANNOTATION_KEYWORDS = Object.freeze(["x-secret", "x-generate", "x-platform-filled", "x-toggle"]);
 
 const readSchema = (path) => JSON.parse(readFileSync(new URL(`../schemas/${path}`, import.meta.url), "utf8"));
 const formatErrors = (errors) => (errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`);

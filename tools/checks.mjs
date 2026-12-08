@@ -6,7 +6,7 @@ import { gatewayRulesChecks } from "./gateway-filter.mjs";
 const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /**
- * Reference implementation of the config-schema v1 §7 deployer checks 1–3 (placement of the
+ * Reference implementation of the config-schema v1 §7 deployer checks 1–3 and 5 (placement of the
  * annotations, no secret inside an enclosing default/examples). Returns a list of error strings.
  *
  * Value paths use "*" for "any array element / any map value".
@@ -17,7 +17,7 @@ export function configSchemaChecks(schema) {
   const withDefaults = []; // { pointer, valuePath, values }
 
   // allowed.secret: reached through properties/items/additionalProperties only
-  // allowed.fill:   reached through properties only (x-generate, x-platform-filled)
+  // allowed.fill:   reached through properties only (x-generate, x-platform-filled, x-toggle)
   const walk = (node, pointer, allowed, valuePath) => {
     if (Array.isArray(node)) {
       node.forEach((child, i) => walk(child, `${pointer}/${i}`, { secret: false, fill: false }, null));
@@ -29,7 +29,7 @@ export function configSchemaChecks(schema) {
       if (!allowed.secret) errors.push(`x-secret at ${at} is not reached through properties/items/additionalProperties only`);
       else secretPaths.push({ pointer: at, valuePath });
     }
-    for (const k of ["x-generate", "x-platform-filled"]) {
+    for (const k of ["x-generate", "x-platform-filled", "x-toggle"]) {
       if (k in node && !allowed.fill) errors.push(`${k} at ${at} is not reached through properties only`);
     }
     const values = [];

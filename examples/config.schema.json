@@ -79,6 +79,20 @@
         "pattern": "^(?=[0-9]*[1-9])[0-9]{1,20}$"
       }
     },
+    "features": {
+      "title": "Features",
+      "type": "object",
+      "properties": {
+        "welcomeMessage": {
+          "title": "Welcome message",
+          "description": "Greets members who join a server the bot is in.",
+          "type": "boolean",
+          "default": false,
+          "x-toggle": true
+        }
+      },
+      "additionalProperties": false
+    },
     "masterKeys": {
       "title": "Encryption master keys",
       "type": "array",
