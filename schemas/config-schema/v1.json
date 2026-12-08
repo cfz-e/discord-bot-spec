@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cfz-e.github.io/discord-bot-spec/schemas/config-schema/v1.json",
   "title": "Bot config schema v1 (meta schema)",
-  "description": "Validates a bot's config.schema.json: a self-contained JSON Schema 2020-12 document for an object, plus the x-secret, x-generate and x-platform-filled annotations. Rules this schema cannot express are listed under 'Deployer checks' in spec/config-schema/v1.md.",
+  "description": "Validates a bot's config.schema.json: a self-contained JSON Schema 2020-12 document for an object, plus the x-secret, x-generate, x-platform-filled and x-toggle annotations. Rules this schema cannot express are listed under 'Deployer checks' in spec/config-schema/v1.md.",
   "allOf": [
     {
       "$ref": "#/$defs/annotatedSchema"
@@ -41,12 +41,15 @@
         },
         {
           "$ref": "#/$defs/platformFilledRules"
+        },
+        {
+          "$ref": "#/$defs/toggleRules"
         }
       ],
       "propertyNames": {
-        "description": "Only the three annotation keywords of this specification may start with x-; anything else (for example a misspelled x-secrets) is rejected.",
+        "description": "Only the four annotation keywords of this specification may start with x-; anything else (for example a misspelled x-secrets) is rejected.",
         "not": {
-          "pattern": "^x-(?!(?:secret|generate|platform-filled)$)"
+          "pattern": "^x-(?!(?:secret|generate|platform-filled|toggle)$)"
         }
       },
       "properties": {
@@ -71,6 +74,10 @@
             "deployment.public_url",
             "gateway.public_keys"
           ]
+        },
+        "x-toggle": {
+          "description": "The value is a feature switch an operator may flip at any time. Absent means not a switch.",
+          "const": true
         }
       },
       "$defs": {
@@ -346,6 +353,48 @@
                 }
               }
             ]
+          }
+        },
+        "toggleRules": {
+          "description": "A switch is a boolean with a boolean default, and carries no other annotation.",
+          "if": {
+            "type": "object",
+            "required": [
+              "x-toggle"
+            ]
+          },
+          "then": {
+            "required": [
+              "type",
+              "default"
+            ],
+            "properties": {
+              "type": {
+                "const": "boolean"
+              },
+              "default": {
+                "type": "boolean"
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "x-secret"
+                  ]
+                },
+                {
+                  "required": [
+                    "x-generate"
+                  ]
+                },
+                {
+                  "required": [
+                    "x-platform-filled"
+                  ]
+                }
+              ]
+            }
           }
         }
       }

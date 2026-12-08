@@ -56,7 +56,7 @@ export function validateRequirements(doc: unknown, configSchema?: unknown): stri
 export function validateConfigSchema(doc: unknown): string[];
 export function validateManifest(requirements: unknown, configSchema: unknown): string[];
 export const MAX_REQUIREMENTS_BYTES: number;
-export const ANNOTATION_KEYWORDS: readonly ["x-secret", "x-generate", "x-platform-filled"];
+export const ANNOTATION_KEYWORDS: readonly ["x-secret", "x-generate", "x-platform-filled", "x-toggle"];
 
 export function readMigrations(root: string, dir?: string): Migration[];
 export function migrationSha256(content: string): string;

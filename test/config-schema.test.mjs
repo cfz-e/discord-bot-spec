@@ -31,6 +31,8 @@ test("all annotation values are accepted where allowed", () => {
     doc({ type: "string", "x-platform-filled": "discord.oauth.redirect_uri" }),
     doc({ type: "string", "x-platform-filled": "deployment.public_url" }),
     doc({ type: "array", "x-platform-filled": "gateway.public_keys" }),
+    doc({ type: "boolean", default: true, "x-toggle": true }),
+    nested({ type: "boolean", default: false, "x-toggle": true, title: "Switch", description: "On or off." }),
     doc({ type: "array", items: { type: "object", properties: { k: { type: "string", "x-secret": true } } } }),
     doc({ type: "object", additionalProperties: { type: "string", "x-secret": true } }),
     doc({ $ref: "#/$defs/plain" }, { $defs: { plain: { type: "string", default: "x" } } }),
@@ -78,6 +80,15 @@ const invalid = {
   "bot token not marked secret": nested({ type: "string", "x-platform-filled": "discord.bot_token" }),
   "non-secret source marked secret": nested({ type: "string", "x-secret": true, "x-platform-filled": "discord.application.id" }),
   "deep inside items": doc({ type: "array", items: { type: "object", properties: { k: { type: "string", "x-platform-filled": "nope" } } } }),
+  "x-toggle false": nested({ type: "boolean", default: true, "x-toggle": false }),
+  "x-toggle without default": nested({ type: "boolean", "x-toggle": true }),
+  "x-toggle without type": nested({ default: true, "x-toggle": true }),
+  "x-toggle on a string": nested({ type: "string", default: "on", "x-toggle": true }),
+  "x-toggle with a non-boolean default": nested({ type: "boolean", default: "true", "x-toggle": true }),
+  "x-toggle on a secret": nested({ type: "boolean", "x-secret": true, "x-toggle": true }),
+  "x-toggle and x-platform-filled": nested({ type: "boolean", default: true, "x-toggle": true, "x-platform-filled": "discord.application.id" }),
+  "x-toggle and x-generate": nested({ type: "boolean", default: true, "x-toggle": true, "x-generate": "random-32" }),
+  "x-toggles (typo)": nested({ type: "boolean", default: true, "x-toggles": true }),
   "inside $defs": { $schema: S, type: "object", $defs: { k: { type: "string", "x-secret": "yes" } } },
 };
 for (const [name, d] of Object.entries(invalid)) {
@@ -93,6 +104,10 @@ const misplaced = {
   "x-secret in an anyOf branch": [doc({ type: "string", anyOf: [{ "x-secret": true }] }), "x-secret at /properties/a/anyOf/0"],
   "x-secret behind $ref": [doc({ $ref: "#/$defs/s" }, { $defs: { s: { type: "string", "x-secret": true } } }), "x-secret at /$defs/s"],
   "x-secret in then": [doc({ type: "string", if: true, then: { "x-secret": true } }), "x-secret at /properties/a/then"],
+  "x-toggle inside items": [doc({ type: "array", items: { type: "boolean", default: true, "x-toggle": true } }), "x-toggle at /properties/a/items"],
+  "x-toggle in anyOf": [doc({ anyOf: [{ type: "boolean", default: true, "x-toggle": true }] }), "x-toggle at /properties/a/anyOf/0"],
+  "x-toggle behind $ref": [doc({ $ref: "#/$defs/t" }, { $defs: { t: { type: "boolean", default: true, "x-toggle": true } } }), "x-toggle at /$defs/t"],
+  "x-toggle in additionalProperties": [doc({ type: "object", additionalProperties: { type: "boolean", default: true, "x-toggle": true } }), "x-toggle at /properties/a/additionalProperties"],
   "x-secret in patternProperties": [doc({ type: "object", patternProperties: { "^k": { type: "string", "x-secret": true } } }), "x-secret at /properties/a/patternProperties/^k"],
 };
 for (const [name, [d, prefix]] of Object.entries(misplaced)) {
@@ -116,7 +131,7 @@ test("deployer check flags a secret inside an enclosing default or examples", ()
 
 test("example schema compiles and accepts a filled configuration", () => {
   const ajv = newAjv();
-  for (const k of ["x-secret", "x-generate", "x-platform-filled"]) ajv.addKeyword({ keyword: k, schemaType: ["boolean", "string"] });
+  for (const k of ["x-secret", "x-generate", "x-platform-filled", "x-toggle"]) ajv.addKeyword({ keyword: k, schemaType: ["boolean", "string"] });
   const validate = ajv.compile(example);
   const random32 = () => randomBytes(32).toString("base64");
   const config = {
@@ -132,6 +147,7 @@ test("example schema compiles and accepts a filled configuration", () => {
     allowedGuildIds: ["100000000000000030"],
     masterKeys: [{ version: 1, key: random32() }],
     gateway: { publicKeys: ["0".repeat(63) + "2"] },
+    features: { welcomeMessage: true },
   };
   assert.ok(validate(config), errorsOf(validate));
   assert.equal(random32().length, 44);
@@ -139,6 +155,7 @@ test("example schema compiles and accepts a filled configuration", () => {
     (c) => { c.publicBaseUrl = "https://bot.example.test/sub"; },
     (c) => { c.allowedGuildIds = ["000000000000000000"]; },
     (c) => { delete c.gateway.publicKeys; },
+    (c) => { c.features = { welcomeMessage: "yes" }; },
   ]) {
     const c = structuredClone(config);
     bad(c);
