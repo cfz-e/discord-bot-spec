@@ -6,7 +6,7 @@ Runs one [discord-bot-spec](../../README.md) v1 bot (`"kind": "js-module"`) on a
 
 - reads and checks the bot package without running it, refusing it with the failing rule;
 - assembles the bot's configuration (operator values, secrets, generated values, platform-filled values) and validates it against the bot's `config.schema.json`;
-- provides the ports of [js-module v1](../../spec/js-module/v1.md) §4: SQL on SQLite, a durable job queue, `now`, `logger`, `fetch`, `sleep`;
+- provides the ports of [js-module v1](../../spec/js-module/v1.md) §4: SQL on SQLite, a durable job queue, `now`, `logger`, `fetch`, `sleep` (not the optional `renderPage`, §4.4);
 - applies migrations, calls `handleScheduled()` on the declared cron, serves the declared HTTP routes;
 - keeps the Discord Gateway session, applies the bot's [filter rules](../../spec/gateway-filter/v1.md) with the tracked state, and delivers signed [gateway protocol v1](../../spec/gateway-protocol/v1.md) events to the bot in-process.
 
