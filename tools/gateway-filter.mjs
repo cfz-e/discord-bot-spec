@@ -375,7 +375,7 @@ export function compileGatewayRules(rules) {
   const errorCounts = new Map();
 
   function decide({ t, d, bot }) {
-    if (!allEvents.has(t) || d === null || typeof d !== "object") return null;
+    if (!allEvents.has(t) || d === null || typeof d !== "object" || Array.isArray(d)) return null;
     const self = String(bot?.user_id ?? "");
     if ((t === "MESSAGE_CREATE" || t === "MESSAGE_UPDATE") && d.author && d.author.id === self) return null;
     if (t === "MESSAGE_UPDATE" && typeof d.edited_timestamp !== "string") return null;
