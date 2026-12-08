@@ -53,6 +53,7 @@ test-vectors/    conformance vectors (keys inside are TEST ONLY)
 examples/        example documents (fake values)
 tools/           generate and check tools for bots (CLI: bin/discord-bot-spec.mjs)
 test/            checks that examples validate, vectors verify and the tools work
+runtimes/node/   a Node.js runtime that runs one bot in one process (non-normative)
 ```
 
 ## Tools
@@ -78,7 +79,11 @@ npm test
 
 `npm test` validates the examples against the schemas, runs the deployer checks that JSON Schema cannot express ([`tools/checks.mjs`](tools/checks.mjs), a reference implementation of config-schema v1 §7 and the requirements v1 checks), checks that the schemas reject a set of invalid documents, verifies the gateway protocol test vectors (signatures, time window, event ids) with Node's built-in crypto, and evaluates the gateway filter test vectors with the reference rule evaluator ([`tools/gateway-filter.mjs`](tools/gateway-filter.mjs)).
 
+`npm run test:runtime` runs the tests of the Node.js runtime in `runtimes/node/` (fakes only; no network).
+
 ## Implementations (non-normative)
+
+- [`runtimes/node`](runtimes/node/README.md): runs one js-module bot on a single machine in one Node.js process, as deployer, runtime and Gateway forwarder at once. Draft; untested against the real Discord services.
 
 - [discord-bot-template](https://github.com/cfz-e/discord-bot-template): a minimal js-module bot. Its `discord-bot-kit` package verifies gateway protocol v1 requests (`verifyGatewayRequest`) and is tested against the vectors in `test-vectors/`.
 - The key pair in the conformance vectors is published and fixed, for tests only.
