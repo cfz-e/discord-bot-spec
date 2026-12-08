@@ -16,6 +16,19 @@ import { RuntimeError } from "./util.mjs";
 // The settings a connection must keep (requirements v1 §4): re-applied and checked after migrations.
 const connectionPragmas = new WeakMap();
 
+/** The Node.js versions with `DatabaseSync.prototype.isTransaction` (Node docs: added in v24.0.0, v22.16.0). */
+export const SQLITE_NODE_VERSIONS = "^22.16.0 || >=24.0.0";
+
+/**
+ * The migration runner relies on `isTransaction` to detect a migration that ended its transaction
+ * (requirements v1 §4 rule 1). Fails closed: a Node.js without it is refused, never skipped.
+ */
+export function requireTransactionState(db) {
+  if (typeof db?.isTransaction !== "boolean") {
+    throw new RuntimeError(`node:sqlite in Node.js ${process.versions.node} has no DatabaseSync isTransaction; this runtime needs Node.js ${SQLITE_NODE_VERSIONS}`);
+  }
+}
+
 function pragmaText({ synchronous = "NORMAL", secureDelete = false } = {}) {
   return `PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = ${synchronous === "FULL" ? "FULL" : "NORMAL"}; PRAGMA busy_timeout = 5000; PRAGMA trusted_schema = OFF;${secureDelete ? " PRAGMA secure_delete = ON;" : ""}`;
 }
@@ -26,6 +39,12 @@ function pragmaText({ synchronous = "NORMAL", secureDelete = false } = {}) {
  */
 export function openDatabase(file, { synchronous = "NORMAL", secureDelete = false } = {}) {
   const db = new DatabaseSync(file);
+  try {
+    requireTransactionState(db);
+  } catch (err) {
+    db.close();
+    throw err;
+  }
   const pragmas = pragmaText({ synchronous, secureDelete });
   db.exec(pragmas);
   connectionPragmas.set(db, { pragmas, secureDelete });
@@ -325,6 +344,7 @@ CREATE TABLE IF NOT EXISTS __runtime_deployments (
  * Returns { applied: [names applied now], rollback: boolean }.
  */
 export function applyMigrations(db, { migrations, releaseId, now = () => Date.now() }) {
+  requireTransactionState(db);
   db.exec(MIGRATION_TABLES);
   const applied = db.prepare("SELECT name, sha256, deployment FROM __runtime_migrations ORDER BY seq").all();
   const deployments = db.prepare("SELECT seq, release FROM __runtime_deployments ORDER BY seq").all();
@@ -390,7 +410,7 @@ export function applyMigrations(db, { migrations, releaseId, now = () => Date.no
         one.stmt.run();
         rest = one.rest;
       }
-      if (db.isTransaction === false) throw new RuntimeError(`migration ${m.name} ended the runner's transaction (requirements v1 §4 rule 1)`);
+      if (db.isTransaction !== true) throw new RuntimeError(`migration ${m.name} ended the runner's transaction (requirements v1 §4 rule 1)`);
       const extra = attachedDatabases(db);
       if (extra.length > 0) throw new RuntimeError(`migration ${m.name} left databases attached: ${extra.join(", ")}`);
       insert.run(m.name, m.sha256, deploymentSeq, now());

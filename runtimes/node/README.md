@@ -14,7 +14,7 @@ The bot stays Web-standard only; everything environment-specific is here. No clo
 
 ## Requirements
 
-- Node.js **22.13 or later** (`node:sqlite` without a flag, global `WebSocket` and `fetch`). Node may print an `ExperimentalWarning` for `node:sqlite`; it is harmless.
+- Node.js **22.16 or later in the 22 line, or 24 or later** (`^22.16.0 || >=24.0.0`: `node:sqlite` without a flag and with `DatabaseSync.prototype.isTransaction`, which the migration runner needs, global `WebSocket` and `fetch`). On an older Node.js the runtime refuses to open its databases. Node may print an `ExperimentalWarning` for `node:sqlite`; it is harmless.
 - This runtime lives in the specification repository and imports the repository's own `tools/` and `test-vectors/` with relative module paths (`../../tools/index.mjs`); it has no package dependency on the specification. Run it from a checkout of this repository, not as a separately packed package.
 - Third-party packages: `ajv` and `@marcbachmann/cel-js`, listed in `package.json` with the same versions as the repository root. Node resolves the packages imported by `tools/` from the repository root's `node_modules`, so **run `npm install` in the repository root** as well as here.
 

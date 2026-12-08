@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { migrationSha256 } from "../../../tools/index.mjs";
 import { applyMigrations, createSqlExecutor, openDatabase, RuntimeError, scanStatements } from "../src/index.mjs";
+import { requireTransactionState } from "../src/sql.mjs";
 import { tempDir } from "./helpers.mjs";
 
 const mig = (name, content) => ({ name, content, sha256: migrationSha256(content) });
@@ -240,4 +241,15 @@ test("openDatabase: secureDelete turns on secure_delete", (t) => {
   const a = openDatabase(join(dir, "a.sqlite"), { synchronous: "FULL", secureDelete: true });
   t.after(() => a.close());
   assert.equal(a.prepare("PRAGMA secure_delete").get().secure_delete, 1);
+});
+
+test("a node:sqlite without isTransaction is refused, not skipped (fails closed)", (t) => {
+  const d = openDatabase(":memory:");
+  t.after(() => d.close());
+  assert.equal(typeof d.isTransaction, "boolean"); // this Node.js has it
+  for (const db of [{}, { isTransaction: undefined }, { isTransaction: 0 }]) {
+    assert.throws(() => requireTransactionState(db), (e) => e instanceof RuntimeError && /isTransaction/.test(e.message) && /22\.16/.test(e.message));
+  }
+  const untouched = { exec: () => assert.fail("nothing runs on an unsupported connection") };
+  assert.throws(() => applyMigrations(untouched, { migrations: [], releaseId: "r1" }), /isTransaction/);
 });

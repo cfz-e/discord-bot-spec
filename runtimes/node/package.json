@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22.13"
+    "node": "^22.16.0 || >=24.0.0"
   },
   "bin": {
     "discord-bot-runtime": "./bin/discord-bot-runtime.mjs"
