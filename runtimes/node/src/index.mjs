@@ -11,6 +11,7 @@ import { createForwarder } from "./gateway/forwarder.mjs";
 import { createOutbox } from "./gateway/outbox.mjs";
 import { createGatewaySession, discordGet } from "./gateway/session.mjs";
 import { createTracker, DEFAULT_TRACKING_BOUND } from "./gateway/tracking.mjs";
+import { createBackground } from "./background.mjs";
 import { GATEWAY_EVENTS_PATH, createHttpServer, matchRoute, requestPath } from "./http.mjs";
 import { createLogger } from "./logger.mjs";
 import { loadBotPackage } from "./package-loader.mjs";
@@ -214,6 +215,10 @@ export async function startRuntime(options) {
     }
 
     // 5. Ports and createApp.
+    // js-module v1 §3.3: background work from `ctx.waitUntil`. Closed after the HTTP server, queue and forwarder
+    // stop (closers run in reverse) and before the databases close, so it can still finish its writes.
+    const background = createBackground({ log, timers, graceMs: o.backgroundGraceMs });
+    closers.push(() => background.drain());
     let app = null;
     const queue = requirements.queue
       ? createQueue({ db: runtimeDb, queue: requirements.queue, handleJob: (job) => app.handleJob(job), log, now, timers, random, options: { concurrency: o.jobConcurrency ?? 4, maxQueued: o.maxQueuedJobs ?? 100_000 } })
@@ -264,7 +269,7 @@ export async function startRuntime(options) {
     let server = null;
     let address = null;
     if (o.http) {
-      server = createHttpServer({ routes: requirements.http.routes, publicUrl, getApp: () => app, log, maxBodyBytes: o.maxBodyBytes ?? 1024 * 1024, maxConnections: o.maxConnections, maxConcurrentRequests: o.maxConcurrentRequests });
+      server = createHttpServer({ routes: requirements.http.routes, publicUrl, getApp: () => app, log, background, maxBodyBytes: o.maxBodyBytes ?? 1024 * 1024, maxConnections: o.maxConnections, maxConcurrentRequests: o.maxConcurrentRequests });
       await new Promise((resolveListen, rejectListen) => {
         server.once("error", rejectListen);
         server.listen(o.port, o.host, () => {
@@ -329,7 +334,7 @@ export async function startRuntime(options) {
         now,
         timers,
         maxEvents: o.maxOutboxEvents ?? 10_000,
-        deliver: ({ body, headers, signal }) => app.fetch(new Request(`${publicUrl}${GATEWAY_EVENTS_PATH}`, { method: "POST", headers, body, signal })),
+        deliver: ({ body, headers, signal }) => app.fetch(new Request(`${publicUrl}${GATEWAY_EVENTS_PATH}`, { method: "POST", headers, body, signal }), background.context()),
       });
       outbox.start();
       closers.push(() => outbox.stop());
