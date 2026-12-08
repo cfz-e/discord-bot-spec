@@ -79,6 +79,24 @@ const fallThroughCases = [
   ["error_then_no_match", "MESSAGE_CREATE", message({ content: "ping" }), null, "no rule yields true"],
 ];
 
+// CEL evaluation errors (§2 step 3, §3.3 Errors): `||` ignores an error when its other operand is
+// true, `exists` when another element yields true, `all` when another element yields false. A rule
+// that ends in an error does not match. Mentions without the fields the rules select make errors.
+const errorRules = [
+  { name: "every-element-errors", events: ["MESSAGE_CREATE"], when: "bot.dm_channels.exists(x, x.nope == 1)" },
+  { name: "or-ignores-error", events: ["MESSAGE_CREATE"], when: "d.mentions.exists(m, m.missing == 1) || d.content == \"or\"" },
+  { name: "exists-ignores-error", events: ["MESSAGE_CREATE"], when: "d.mentions.exists(m, m.username == \"named\")" },
+  { name: "all-ignores-error", events: ["MESSAGE_CREATE"], when: "!d.mentions.all(m, m.bot)" },
+];
+const OTHER_USER = "100000000000000041";
+const errorCases = [
+  ["error_for_every_element", "MESSAGE_CREATE", message({ content: "x" }), null, "every-element-errors errors on the tracked DM channel (a string has no field nope); the others see no mentions: exists is false, all is true"],
+  ["or_ignores_error", "MESSAGE_CREATE", message({ content: "or", mentions: [{ id: USER }] }), "or-ignores-error", "the exists errors on its only element, and error || true is true"],
+  ["or_keeps_error", "MESSAGE_CREATE", message({ content: "x", mentions: [{ id: USER }] }), null, "error || false is an error, and every other rule errors on the only mention too"],
+  ["exists_ignores_error", "MESSAGE_CREATE", message({ content: "x", mentions: [{ id: USER }, { id: OTHER_USER, username: "named" }] }), "exists-ignores-error", "the first mention has no username (an error), the second yields true"],
+  ["all_ignores_error", "MESSAGE_CREATE", message({ content: "x", mentions: [{ id: USER }, { id: OTHER_USER, bot: false }] }), "all-ignores-error", "the first mention has no bot field (an error), the second yields false, so all is false"],
+];
+
 // Member and reaction events (gateway protocol v1 §2). No pre-filter applies to them: the rules
 // exclude the bot's own reactions themselves. MESSAGE_REACTION_REMOVE has no message_author_id.
 const memberReactionRules = [
@@ -101,8 +119,10 @@ const memberReactionCases = [
 
 const tooLong =`${"true && ".repeat(256)}true`;
 const repeat = (s, n, sep) => Array.from({ length: n }, () => s).join(sep);
-// n searches of a tracked list joined by ||: n × 45043 + (n − 1) × 8 (see the costs below).
+// n searches of a tracked list joined by ||: n × 45283 + (n − 1) × 128 (see the costs below).
 const searches = (n) => repeat("\"z\" in bot.dm_channels", n, " || ");
+// An evaluation error for every tracked DM channel: a string has no field nope (§3.3 Errors).
+const dmErrors = "bot.dm_channels.exists(x, x.nope == 1)";
 const expressions = {
   valid: [
     "true",
@@ -119,8 +139,9 @@ const expressions = {
     `${"true && ".repeat(255)}true`,
     "d.channel_id in bot.threads && !bot.threads[d.channel_id].archived",
     "size([[1]].map(x, x + x).map(x, x + x)) > 0",
-    `[${repeat("1", 300, ", ")}].exists(x, ${repeat("x == 2", 40, " || ")})`,
+    `[${repeat("1", 250, ", ")}].exists(x, ${repeat("x == 2", 40, " || ")})`,
     searches(66),
+    repeat(dmErrors, 2, " || "),
   ],
   invalid: [
     ["d.content.matches(\"^!\")", "regular expressions are not allowed"],
@@ -142,39 +163,45 @@ const expressions = {
     [`[${repeat("1", 500, ", ")}].exists(x, ${repeat("size(d.content) == 0", 15, " || ")})`, "cost over the limit: a literal list repeats work on the event"],
     ["bot.dm_channels.exists(x, x in bot.dm_channels)", "cost over the limit: quadratic in a tracked list"],
     [`d.mentions.exists(m, (${repeat("d.content", 30, " + ")}).size() == 0)`, "cost over the limit: string concatenation in a predicate"],
-    [searches(67), "cost just over the limit: 3,018,409"],
+    [searches(67), "cost just over the limit: 3,042,409"],
+    [repeat(dmErrors, 13, " || "), "cost over the limit: an evaluation error for every tracked DM channel, 13 times"],
   ],
 };
 
-// Costs (§3.3) worked out by hand: [when, cost, how]. One step is 8.
+// Costs (§3.3) worked out by hand: [when, cost, how]. One step is 8; a subexpression other than a
+// literal of a single value or an identifier adds one error, 120, so it starts at 128.
 const costs = [
   ["true", 8, "one literal: 8"],
-  ["d.type == 19", 37, "== 8 + d.type (8 + d 8 + key 4) + 19 (8) + min(16384, 1)"],
-  ["size(d.content) > 0", 16432, "> 8 + size (8 + d.content (8 + 8 + 7) + 16384) + 0 (8) + min(1, 1)"],
-  ["\"z\" in bot.dm_channels", 45043, "in 8 + \"z\" 8 + bot.dm_channels (8 + 8 + 11) + 5000 × (8 + min(1, 32))"],
-  ["bot.user_id in d.mentions.map(m, m.id)", 16813, "in 8 + bot.user_id 23 + map (8 + d.mentions 24 + 250 × (8 + m.id (8 + 8 + 2)) + 250) + 250 × (8 + min(32, 1024))"],
-  ["d.mention_roles.exists(r, r in bot.role_ids)", 172037, "exists 8 + d.mention_roles (8 + 8 + 13) + 250 × (8 + in (8 + r 8 + bot.role_ids 24 + 16 × (8 + min(1024, 32))))"],
-  ["has(d.guild_id) ? d.channel_id in bot.threads : false", 200097, "?: 8 + has (8 + 24) + max(in (8 + d.channel_id 26 + bot.threads 23 + 5000 × (8 + min(16384, 32))), false 8)"],
-  ["{\"a\": d.content}[\"a\"] == \"\"", 74, "== 8 + index (8 + map literal (8 + 1 + \"a\" 8 + d.content 23) + \"a\" 8 + key 1) + \"\" 8 + min(16384, 1)"],
-  ["size([[1]].map(x, x + x).map(x, x + x)) > 0", 143, "[[1]] 26 (s 1); first map 8 + 26 + 1 × (8 + 26) + 1 = 69 (s 2); second 8 + 69 + 1 × (8 + 28) + 1 = 114 (s 4); size 8 + 114 + 4; > 8 + 126 + 8 + 1"],
-  ["[].exists(x, size(bot.dm_channels + bot.dm_channels) > 0)", 16, "exists 8 + [] 8 + 0 × (8 + body): an empty list never evaluates the body"],
-  ["d.mentions.filter(m, m.bot).size() > 0", 23441, "> 8 + size (8 + filter (8 + d.mentions 24 + 250 × (8 + m.bot 19) + 250) + 16384, the bound of d.mentions) + 0 (8) + 1"],
-  ["!d.content.startsWith(\"!\")", 16432, "! 8 + startsWith (8 + d.content 23 + 16384 + \"!\" (8 + 1))"],
-  ["-d.type * 2 < 0", 61, "< 8 + * (8 + unary - (8 + d.type 20) + 2 (8)) + 0 (8) + 1"],
-  ["d.mentions.map(m, m.bot, m.id).exists_one(i, i == bot.user_id)", 31290, "exists_one 8 + map (8 + 24 + 250 × (8 + m.bot 19 + m.id 18) + 250 = 11532; e 1024) + 250 × (8 + == (8 + i 8 + bot.user_id 23 + min(1024, 32)))"],
-  ["b\"abc\" == b\"abc\"", 27, "== 8 + 8 + 8 + min(3, 3)"],
-  ["bot.dm_channels.all(c, c != \"\")", 165035, "all 8 + bot.dm_channels 27 + 5000 × (8 + != (8 + c 8 + \"\" 8 + min(32, 1)))"],
-  [searches(66), 2973358, "66 × 45043 + 65 × 8 (one || between each pair): within the limit"],
-  [searches(67), 3018409, "67 × 45043 + 66 × 8: over the limit"],
+  ["d.type == 19", 277, "== 128 + d.type (128 + d 8 + key 4) + 19 (8) + min(16384, 1)"],
+  ["size(d.content) > 0", 16792, "> 128 + size (128 + d.content (128 + 8 + 7) + 16384) + 0 (8) + min(1, 1)"],
+  ["\"z\" in bot.dm_channels", 45283, "in 128 + \"z\" 8 + bot.dm_channels (128 + 8 + 11) + 5000 × (8 + min(1, 32))"],
+  ["bot.user_id in d.mentions.map(m, m.id)", 47293, "in 128 + bot.user_id 143 + map (128 + d.mentions 144 + 250 × (8 + m.id (128 + 8 + 2)) + 250) + 250 × (8 + min(32, 1024))"],
+  ["d.mention_roles.exists(r, r in bot.role_ids)", 232277, "exists 128 + d.mention_roles (128 + 8 + 13) + 250 × (8 + in (128 + r 8 + bot.role_ids 144 + 16 × (8 + min(1024, 32))))"],
+  ["has(d.guild_id) ? d.channel_id in bot.threads : false", 200817, "?: 128 + has (128 + 144) + max(in (128 + d.channel_id 146 + bot.threads 143 + 5000 × (8 + min(16384, 32))), false 8)"],
+  ["{\"a\": d.content}[\"a\"] == \"\"", 554, "== 128 + index (128 + map literal (128 + 1 + \"a\" 8 + d.content 143) + \"a\" 8 + key 1) + \"\" 8 + min(16384, 1)"],
+  ["size([[1]].map(x, x + x).map(x, x + x)) > 0", 1103, "[[1]] 128 + 1 + [1] (128 + 1 + 8) = 266 (s 1); first map 128 + 266 + 1 × (8 + x + x (128 + 8 + 8 + 2)) + 1 = 549 (s 2); second 128 + 549 + 1 × (8 + 148) + 1 = 834 (s 4); size 128 + 834 + 4; > 128 + 966 + 8 + 1"],
+  ["[].exists(x, size(bot.dm_channels + bot.dm_channels) > 0)", 256, "exists 128 + [] 128 + 0 × (8 + body): an empty list never evaluates the body"],
+  ["d.mentions.filter(m, m.bot).size() > 0", 53921, "> 128 + size (128 + filter (128 + d.mentions 144 + 250 × (8 + m.bot 139) + 250) + 16384, the bound of d.mentions) + 0 (8) + 1"],
+  ["!d.content.startsWith(\"!\")", 16792, "! 128 + startsWith (128 + d.content 143 + 16384 + \"!\" (8 + 1))"],
+  ["-d.type * 2 < 0", 541, "< 128 + * (128 + unary - (128 + d.type 140) + 2 (8)) + 0 (8) + 1"],
+  ["d.mentions.map(m, m.bot, m.id).exists_one(i, i == bot.user_id)", 151650, "exists_one 128 + map (128 + 144 + 250 × (8 + m.bot 139 + m.id 138) + 250 = 71772; e 1024) + 250 × (8 + == (128 + i 8 + bot.user_id 143 + min(1024, 32)))"],
+  ["b\"abc\" == b\"abc\"", 147, "== 128 + 8 + 8 + min(3, 3)"],
+  ["bot.dm_channels.all(c, c != \"\")", 765275, "all 128 + bot.dm_channels 147 + 5000 × (8 + != (128 + c 8 + \"\" 8 + min(32, 1)))"],
+  [dmErrors, 1425275, "exists 128 + bot.dm_channels 147 + 5000 × (8 + == (128 + x.nope (128 + x 8 + key 4) + 1 (8) + min(32, 1))): one error counted for x.nope and one for == in every iteration"],
+  [repeat(dmErrors, 2, " || "), 2850678, "2 × 1425275 + one || 128: within the limit"],
+  [repeat(dmErrors, 13, " || "), 18530111, "13 × 1425275 + 12 × 128: over the limit (it was 2,925,551 before errors were counted)"],
+  [searches(66), 2996998, "66 × 45283 + 65 × 128 (one || between each pair): within the limit"],
+  [searches(67), 3042409, "67 × 45283 + 66 × 128: over the limit"],
 ];
 
 // The cost limit applies per event type to the sum of the rules for it (§3.3): [name, rules, within limit, costs or null, why].
 const costRule = (name, n, events) => ({ name, events, when: searches(n) });
 const costRuleSets = [
   ["example", example.gateway.rules, true, null, "The rules of examples/requirements.json"],
-  ["near-limit", [costRule("a", 33, ["MESSAGE_CREATE"]), costRule("b", 33, ["MESSAGE_CREATE"])], true, { MESSAGE_CREATE: 2973350 }, "2 × (33 × 45043 + 32 × 8)"],
-  ["over-limit", [costRule("a", 34, ["MESSAGE_CREATE"]), costRule("b", 33, ["MESSAGE_CREATE", "MESSAGE_UPDATE"])], false, { MESSAGE_CREATE: 3018401, MESSAGE_UPDATE: 1486675 }, "MESSAGE_CREATE: (34 × 45043 + 33 × 8) + (33 × 45043 + 32 × 8); each rule alone is within the limit"],
-  ["per-event-type", [costRule("a", 34, ["MESSAGE_CREATE"]), costRule("b", 34, ["MESSAGE_UPDATE"])], true, { MESSAGE_CREATE: 1531726, MESSAGE_UPDATE: 1531726 }, "rules for different event types do not add up"],
+  ["near-limit", [costRule("a", 33, ["MESSAGE_CREATE"]), costRule("b", 33, ["MESSAGE_CREATE"])], true, { MESSAGE_CREATE: 2996870 }, "2 × (33 × 45283 + 32 × 128)"],
+  ["over-limit", [costRule("a", 34, ["MESSAGE_CREATE"]), costRule("b", 33, ["MESSAGE_CREATE", "MESSAGE_UPDATE"])], false, { MESSAGE_CREATE: 3042281, MESSAGE_UPDATE: 1498435 }, "MESSAGE_CREATE: (34 × 45283 + 33 × 128) + (33 × 45283 + 32 × 128); each rule alone is within the limit"],
+  ["per-event-type", [costRule("a", 34, ["MESSAGE_CREATE"]), costRule("b", 34, ["MESSAGE_UPDATE"])], true, { MESSAGE_CREATE: 1543846, MESSAGE_UPDATE: 1543846 }, "rules for different event types do not add up"],
+  ["evaluation-errors", [{ name: "errors", events: ["MESSAGE_CREATE"], when: repeat(dmErrors, 13, " || ") }], false, { MESSAGE_CREATE: 18530111 }, "an evaluation error for every tracked DM channel, 13 times: 13 × 1425275 + 12 × 128 (§3.3 Errors)"],
 ];
 
 const vectors = {
@@ -184,6 +211,7 @@ const vectors = {
   rule_sets: [
     { name: "example", description: "The rules of examples/requirements.json", rules: example.gateway.rules, cases: exampleCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
     { name: "fall-through", description: "Errors and non-boolean results do not match (§2 step 3)", rules: fallThroughRules, cases: fallThroughCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
+    { name: "evaluation-errors", description: "CEL ignores some evaluation errors; a rule that ends in one does not match (§2 step 3, §3.3 Errors)", rules: errorRules, cases: errorCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
     { name: "member-and-reaction", description: "Member join and reaction events; the rules exclude the bot's own reactions", rules: memberReactionRules, cases: memberReactionCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
   ],
   expressions: {

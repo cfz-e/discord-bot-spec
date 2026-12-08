@@ -10,6 +10,8 @@ export const FILTER_LIMITS = Object.freeze({ maxRules: 32, maxExpressionBytes: 2
 export const FILTER_COST = Object.freeze({
   /** Cost of evaluating one node of the expression, and of one iteration of a comprehension. */
   step: 8,
+  /** Added cost of every node other than a scalar literal or an identifier: one evaluation error. */
+  error: 120,
   /** Size of `d` and of every value selected or indexed from it. */
   eventSize: 16384,
   /** Entries of every list or map in `d`. */
@@ -123,6 +125,8 @@ function inspect(node, errors, used, bound = new Set(), inComprehension = false)
 // language definition: a string's size is its length, a list's or map's the sum of its entries'
 // sizes) and a cost. `kind` marks values taken from `d` ("event") and entries of such values
 // ("entry"). Selecting, indexing and has() cost the size of the key; `in` searches every entry.
+// Every node other than a scalar literal or an identifier can end in an evaluation error, which
+// `&&`, `||`, `all` and `exists` may absorb so that evaluation goes on, so it also costs one error.
 
 const C = FILTER_COST;
 // Values are exact integers up to 2^53, far above the limit; larger ones only ever compare above it.
@@ -159,6 +163,11 @@ const search = (a, k) => mul(a.count, C.step + Math.min(k, a.item));
 function costOf(node, scope) {
   if (Array.isArray(node)) return node.map((n) => costOf(n, scope));
   if (!isNode(node)) return scalar(0);
+  const b = nodeCost(node, scope);
+  return node.op === "value" || node.op === "id" ? b : { ...b, cost: fin(b.cost + C.error) };
+}
+
+function nodeCost(node, scope) {
   const { op, args } = node;
   const S = C.step;
   const sub = (n) => costOf(n, scope);
@@ -343,6 +352,45 @@ export function gatewayRulesChecks(gateway) {
   return errors;
 }
 
+// Evaluation errors are cheap (§3.3, Errors). cel-js makes every evaluation error a JavaScript
+// Error, which captures a stack trace, and appends the expression's source with the position
+// marked, which scans the expression. An expression can produce an error on every iteration of a
+// comprehension, so both are turned off while rules are evaluated: the error message keeps its
+// summary, and an error costs a small constant. The source is looked up through the `input`
+// property of the parser's AST nodes (@marcbachmann/cel-js 8.0.0, pinned in package.json).
+const astPrototype = Object.getPrototypeOf(parse("t").ast);
+const sourceOf = Object.getOwnPropertyDescriptor(astPrototype, "input");
+let evaluating = 0;
+if (typeof sourceOf?.get === "function" && sourceOf.configurable) {
+  Object.defineProperty(astPrototype, "input", {
+    ...sourceOf,
+    get() {
+      return evaluating > 0 ? undefined : sourceOf.get.call(this);
+    },
+  });
+}
+
+// A realm whose Error is frozen keeps its limit: errors then cost more, but decisions stay the same.
+function setStackTraceLimit(limit) {
+  try {
+    Error.stackTraceLimit = limit;
+  } catch {
+    // frozen Error
+  }
+}
+
+function evaluateRule(evaluate, context) {
+  const stackTraceLimit = Error.stackTraceLimit;
+  evaluating++;
+  setStackTraceLimit(0);
+  try {
+    return evaluate(context);
+  } finally {
+    evaluating--;
+    setStackTraceLimit(stackTraceLimit);
+  }
+}
+
 // JSON → CEL values (gateway filter rules v1 §4) need no conversion: the evaluator reads values
 // parsed by JSON.parse as they are (JavaScript numbers are CEL doubles) and looks up only own
 // properties, so keys such as "constructor" or "__proto__" behave like any other key. Values are
@@ -384,7 +432,7 @@ export function compileGatewayRules(rules) {
       if (!rule.events.has(t)) continue;
       let result;
       try {
-        result = rule.evaluate(context);
+        result = evaluateRule(rule.evaluate, context);
       } catch {
         errorCounts.set(rule.name, (errorCounts.get(rule.name) ?? 0) + 1);
         continue;

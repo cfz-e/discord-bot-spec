@@ -20,6 +20,7 @@ export const FILTER_LIMITS: Readonly<{ maxRules: number; maxExpressionBytes: num
 /** The cost model of gateway filter rules v1 §3.3. */
 export const FILTER_COST: Readonly<{
   step: number;
+  error: number;
   eventSize: number;
   eventEntries: number;
   entrySize: number;
