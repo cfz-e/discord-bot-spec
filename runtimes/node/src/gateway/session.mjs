@@ -7,6 +7,9 @@
 //   IDENTIFY calls at least 5 s apart (max_concurrency 1, a single shard).
 // - HELLO -> heartbeat every heartbeat_interval, the first one after interval * jitter; a missing
 //   ACK before the next beat means a zombie connection: reconnect and RESUME.
+// - Whenever this client gives up on a socket (zombie, op 7, op 9, no or bad HELLO) it closes it
+//   and reconnects at once, without waiting for a close event: a peer that stopped answering may
+//   never complete the closing handshake. A late close event from that socket is ignored.
 // - No HELLO (op 10) within 30 s of opening the socket: close it and reconnect with backoff.
 // - op 1 heartbeat request, op 7 reconnect (resume), op 9 invalid session (resume if d is true,
 //   else identify anew after 1–5 s), op 11 ACK.
@@ -111,7 +114,7 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
     if (ackPending) {
       // No ACK since the last heartbeat: zombie connection (Discord docs: reconnect and resume).
       log.warn("gateway heartbeat not acknowledged, reconnecting");
-      return void closeSocket(socket, CLOSE_RECONNECT, "heartbeat timeout");
+      return void abandonSocket(socket, "heartbeat timeout", random() * 1000);
     }
     ackPending = true;
     send(socket, { op: 1, d: seq });
@@ -124,6 +127,22 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
     } catch {
       // already closed
     }
+  }
+
+  /**
+   * Gives up on `socket` without waiting for its close event, which a zombie peer may never send
+   * (the closing handshake needs the peer's answer). The session state (session id, seq, resume
+   * URL) is kept, so the next connection RESUMEs when it can. A close event the old socket fires
+   * later is ignored (handledClose), as are its messages and heartbeat timers (socket !== ws).
+   */
+  function abandonSocket(socket, reason, ms) {
+    if (socket === ws) {
+      clearHello();
+      ws = null;
+    }
+    handledClose.add(socket);
+    closeSocket(socket, CLOSE_RECONNECT, reason);
+    scheduleReconnect(ms);
   }
 
   function canResume() {
@@ -181,12 +200,8 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
         helloTimer = null;
         if (socket !== ws || stopped) return;
         log.warn("gateway sent no HELLO, reconnecting", { seconds: HELLO_TIMEOUT_MS / 1000 });
-        closeSocket(socket, CLOSE_RECONNECT, "no hello");
-        // Do not wait for a close event that a stuck handshake may never deliver.
-        handledClose.add(socket);
-        ws = null;
         failures++;
-        scheduleReconnect(backoff());
+        abandonSocket(socket, "no hello", backoff());
       }, HELLO_TIMEOUT_MS);
       socket.addEventListener("message", (ev) => onMessage(socket, ev.data));
       socket.addEventListener("close", (ev) => onClose(socket, ev.code));
@@ -220,7 +235,10 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
       case 10: {
         clearHello();
         const interval = Number(msg.d?.heartbeat_interval);
-        if (!(interval > 0)) return void closeSocket(socket, CLOSE_RECONNECT, "bad hello");
+        if (!(interval > 0)) {
+          failures++;
+          return void abandonSocket(socket, "bad hello", backoff());
+        }
         clearHeartbeat();
         firstBeatTimer = timers.setTimeout(() => {
           firstBeatTimer = null;
@@ -246,14 +264,12 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
         return;
       case 7:
         log.info("gateway asked to reconnect");
-        return void closeSocket(socket, CLOSE_RECONNECT, "reconnect requested");
+        return void abandonSocket(socket, "reconnect requested", random() * 1000);
       case 9:
         if (msg.d !== true) clearSession();
         log.info("gateway session invalidated", { resumable: msg.d === true });
         // Discord docs: wait a random 1–5 s before identifying again.
-        closeSocket(socket, CLOSE_RECONNECT, "invalid session");
-        ws = null;
-        return void scheduleReconnect(1000 + random() * 4000);
+        return void abandonSocket(socket, "invalid session", 1000 + random() * 4000);
       case 0: {
         if (typeof msg.s === "number") seq = msg.s;
         if (msg.t === "READY" && msg.d) {
@@ -311,7 +327,10 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
       if (reconnectTimer !== null) timers.clearTimeout(reconnectTimer);
       reconnectTimer = null;
       clearHello();
-      if (ws) closeSocket(ws, 1000, "shutdown");
+      if (ws) {
+        handledClose.add(ws);
+        closeSocket(ws, 1000, "shutdown");
+      }
       ws = null;
     },
     /** For tests and status: the current session (no token). */

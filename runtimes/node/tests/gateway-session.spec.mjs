@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { createGatewaySession, createLogger } from "../src/index.mjs";
 import { collectLogs, createFakeTimers, fakeDiscordFetch, fakeWebSocketClass, flush, TOKEN } from "./helpers.mjs";
 
-function setup({ remaining } = {}) {
+function setup({ remaining, closeHandshake } = {}) {
   const clock = createFakeTimers();
-  const WS = fakeWebSocketClass();
+  const WS = fakeWebSocketClass({ closeHandshake });
   const fetch = fakeDiscordFetch({ remaining });
   const logs = collectLogs();
   const dispatches = [];
@@ -86,6 +86,71 @@ test("a missing heartbeat ACK reconnects to the resume URL and RESUMEs", async (
   assert.deepEqual(ws2.sent[0], { op: 6, d: { token: TOKEN, session_id: "sess-1", seq: 5 } });
   ws2.serverSend({ op: 0, s: 6, t: "RESUMED", d: {} });
   assert.equal(session.status.resumes, 1);
+  session.stop();
+});
+
+test("a zombie peer that never ACKs and never answers the close is replaced, and RESUMEd", async () => {
+  const { clock, WS, session, logs } = setup({ closeHandshake: false });
+  session.start();
+  await flush();
+  const ws = WS.last;
+  hello(ws, 1000);
+  ready(ws, 5);
+  await clock.advance(500); // first beat, never acknowledged
+  await clock.advance(1000); // second beat finds no ACK -> zombie
+  assert.ok(ws.closed, "the client closed the zombie socket");
+  assert.match(logs.text(), /heartbeat not acknowledged/);
+  // No close event ever arrives; a new connection is opened anyway, within the reconnect delay
+  // (random() * 1 s).
+  assert.equal(WS.instances.length, 1);
+  await clock.advance(500);
+  assert.equal(WS.instances.length, 2, "a new connection is attempted without a close event");
+  const ws2 = WS.last;
+  assert.equal(ws2.url, "wss://resume.example.test/?v=10&encoding=json");
+  hello(ws2); // 40 s interval: the first beat of ws2 is after the checks below
+  assert.deepEqual(ws2.sent[0], { op: 6, d: { token: TOKEN, session_id: "sess-1", seq: 5 } });
+  ws2.serverSend({ op: 0, s: 6, t: "RESUMED", d: {} });
+  // A late close event and late messages from the old socket change nothing.
+  ws.emit("close", { code: 1006 });
+  ws.serverSend({ op: 7, d: null });
+  ws.serverSend({ op: 0, s: 99, t: "MESSAGE_CREATE", d: { id: "1" } });
+  await clock.advance(15_000); // longer than any reconnect delay a late close could schedule
+  assert.equal(WS.instances.length, 2, "no second reconnect");
+  assert.equal(ws2.closed, null);
+  assert.equal(session.session.seq, 6);
+  assert.equal(session.status.state, "ready");
+  session.stop();
+});
+
+test("op 7 and op 9 reconnect without waiting for the old socket's close event", async () => {
+  const { clock, WS, session } = setup({ closeHandshake: false });
+  session.start();
+  await flush();
+  const ws = WS.last;
+  hello(ws);
+  ready(ws, 3);
+  ws.serverSend({ op: 7, d: null });
+  assert.ok(ws.closed);
+  await clock.advance(1000);
+  assert.equal(WS.instances.length, 2);
+  const ws2 = WS.last;
+  assert.ok(ws2.url.startsWith("wss://resume.example.test"));
+  hello(ws2);
+  assert.equal(ws2.sent[0].op, 6);
+  ws2.serverSend({ op: 9, d: true });
+  assert.ok(ws2.closed);
+  await clock.advance(5000);
+  assert.equal(WS.instances.length, 3);
+  const ws3 = WS.last;
+  hello(ws3);
+  assert.equal(ws3.sent[0].op, 6);
+  // Late close events from both old sockets: no further connection, ws3 stays.
+  ws.emit("close", { code: 1006 });
+  ws2.emit("close", { code: 4009 });
+  await clock.advance(15_000); // before ws3's first heartbeat (20 s)
+  assert.equal(WS.instances.length, 3);
+  assert.equal(ws3.closed, null);
+  assert.equal(session.session.sessionId, "sess-1");
   session.stop();
 });
 

@@ -72,8 +72,12 @@ export function createFakeTimers(start = 1_765_000_000_000) {
   return { timers, now: () => t, advance, set: (v) => (t = v), pending: () => tasks.size };
 }
 
-/** A WebSocket class whose instances the test drives as the server. */
-export function fakeWebSocketClass() {
+/**
+ * A WebSocket class whose instances the test drives as the server. With `closeHandshake: false`
+ * the server never answers a client close, so close() fires no close event (a zombie peer); the
+ * test can still fire one later with `emit("close", { code })`.
+ */
+export function fakeWebSocketClass({ closeHandshake = true } = {}) {
   class FakeWebSocket {
     static instances = [];
     constructor(url) {
@@ -96,7 +100,7 @@ export function fakeWebSocketClass() {
     close(code = 1000) {
       if (this.closed) return;
       this.closed = { code, by: "client" };
-      queueMicrotask(() => this.emit("close", { code }));
+      if (closeHandshake) queueMicrotask(() => this.emit("close", { code }));
     }
     serverSend(obj) {
       this.emit("message", { data: JSON.stringify(obj) });
