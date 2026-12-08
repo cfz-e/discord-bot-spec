@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Environment } from "@marcbachmann/cel-js";
 import { readJson } from "./helpers.mjs";
 import { checkFilterExpression, compileGatewayRules, gatewayRulesChecks, filterExpressionCost, gatewayRulesCost, FILTER_LIMITS, FILTER_COST } from "../tools/gateway-filter.mjs";
 
@@ -27,6 +28,64 @@ for (const set of vectors.rule_sets) {
     });
   }
 }
+
+// Watches every evaluation error cel-js builds while `run` runs: each one reads the `input` (the
+// expression's source) of the AST node that failed, to quote it in the message (§3.3 Errors).
+function watchErrors(run) {
+  const prototype = Object.getPrototypeOf(new Environment().parse("t").ast);
+  const input = Object.getOwnPropertyDescriptor(prototype, "input");
+  const seen = { errors: 0, withSource: 0, withStackTrace: 0 };
+  Object.defineProperty(prototype, "input", {
+    ...input,
+    get() {
+      const source = input.get.call(this);
+      seen.errors++;
+      if (source !== undefined) seen.withSource++;
+      if (Error.stackTraceLimit !== 0) seen.withStackTrace++;
+      return source;
+    },
+  });
+  try {
+    run();
+  } finally {
+    Object.defineProperty(prototype, "input", input);
+  }
+  return seen;
+}
+
+const DM_ERRORS = "bot.dm_channels.exists(x, x.nope == 1)";
+const manyDmChannels = { user_id: "1", dm_channels: Array.from({ length: FILTER_COST.trackedEntries }, (_, i) => String(200000000000000000n + BigInt(i))) };
+
+test("evaluation errors are cheap: no stack trace and no source text, and the cost counts each one", () => {
+  const rules = [{ name: "errors", events: ["MESSAGE_CREATE"], when: [DM_ERRORS, DM_ERRORS].join(" || ") }];
+  const filter = compileGatewayRules(rules);
+  const limit = Error.stackTraceLimit;
+  let decision;
+  const seen = watchErrors(() => {
+    decision = filter.decide({ t: "MESSAGE_CREATE", d: { channel_id: "2" }, bot: manyDmChannels });
+  });
+  assert.equal(decision, null);
+  assert.equal(filter.errors.get("errors"), 1);
+  assert.ok(seen.errors >= 2 * FILTER_COST.trackedEntries, String(seen.errors)); // one per element, at least
+  assert.equal(seen.withSource, 0);
+  assert.equal(seen.withStackTrace, 0);
+  assert.equal(Error.stackTraceLimit, limit);
+  // The model counts at least one error and one step for every error the evaluation produced.
+  assert.ok(filterExpressionCost(rules[0].when) >= seen.errors * (FILTER_COST.step + FILTER_COST.error));
+});
+
+test("errors outside rule evaluation keep the expression's source text", () => {
+  const seen = watchErrors(() => assert.throws(() => new Environment().parse("d.content =="), /d\.content ==/));
+  assert.equal(seen.withSource, seen.errors);
+});
+
+test("rules that produce an evaluation error for every tracked DM channel are within the limit only twice", () => {
+  const gateway = (n) => ({ protocol: 1, intents: 1 << 12, tracking: { dmChannels: { days: 1 } }, rules: [{ name: "errors", events: ["MESSAGE_CREATE"], when: Array(n).fill(DM_ERRORS).join(" || ") }] });
+  assert.deepEqual(gatewayRulesChecks(gateway(2)), []);
+  assert.deepEqual(gatewayRulesChecks(gateway(3)), ["gateway rule errors: cost is 4276081, more than 3000000"]);
+  // Before evaluation errors were counted (§3.3 Errors), 13 of them cost 2,925,551 and were accepted.
+  assert.deepEqual(gatewayRulesChecks(gateway(13)), ["gateway rule errors: cost is 18530111, more than 3000000"]);
+});
 
 test("evaluation errors are counted per rule, without event data", () => {
   const set = vectors.rule_sets.find((s) => s.name === "fall-through");
@@ -141,7 +200,7 @@ const baseGateway = () => structuredClone(example.gateway);
 const checkCases = {
   "duplicate rule names": [(g) => { g.rules[1].name = g.rules[0].name; }, "duplicate gateway rule name mention"],
   "expression outside the profile": [(g) => { g.rules[0].when = "d.content.matches(\"a\")"; }, "gateway rule mention: function matches is not allowed"],
-  "expression over the cost limit": [(g) => { g.rules[0].when = "bot.dm_channels.exists(x, x in bot.dm_channels)"; }, "gateway rule mention: cost is 1000255035, more than 3000000"],
+  "expression over the cost limit": [(g) => { g.rules[0].when = "bot.dm_channels.exists(x, x in bot.dm_channels)"; }, "gateway rule mention: cost is 1001455275, more than 3000000"],
   "bot.threads without tracking.threads": [(g) => { delete g.tracking.threads; }, "gateway rules use bot.threads but tracking.threads is not declared"],
   "bot.dm_channels without tracking.dmChannels": [(g) => { delete g.tracking.dmChannels; }, "gateway rules use bot.dm_channels but tracking.dmChannels is not declared"],
   "unknown bot field": [(g) => { g.rules[0].when = "bot.owner_id == \"1\""; }, "gateway rules use unknown field bot.owner_id"],

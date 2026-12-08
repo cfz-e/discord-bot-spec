@@ -740,6 +740,176 @@
       ]
     },
     {
+      "name": "evaluation-errors",
+      "description": "CEL ignores some evaluation errors; a rule that ends in one does not match (§2 step 3, §3.3 Errors)",
+      "rules": [
+        {
+          "name": "every-element-errors",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "bot.dm_channels.exists(x, x.nope == 1)"
+        },
+        {
+          "name": "or-ignores-error",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "d.mentions.exists(m, m.missing == 1) || d.content == \"or\""
+        },
+        {
+          "name": "exists-ignores-error",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "d.mentions.exists(m, m.username == \"named\")"
+        },
+        {
+          "name": "all-ignores-error",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "!d.mentions.all(m, m.bot)"
+        }
+      ],
+      "cases": [
+        {
+          "name": "error_for_every_element",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000010",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "x",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": null,
+          "why": "every-element-errors errors on the tracked DM channel (a string has no field nope); the others see no mentions: exists is false, all is true"
+        },
+        {
+          "name": "or_ignores_error",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000010",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "or",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [
+              {
+                "id": "100000000000000040"
+              }
+            ],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": "or-ignores-error",
+          "why": "the exists errors on its only element, and error || true is true"
+        },
+        {
+          "name": "or_keeps_error",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000010",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "x",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [
+              {
+                "id": "100000000000000040"
+              }
+            ],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": null,
+          "why": "error || false is an error, and every other rule errors on the only mention too"
+        },
+        {
+          "name": "exists_ignores_error",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000010",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "x",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [
+              {
+                "id": "100000000000000040"
+              },
+              {
+                "id": "100000000000000041",
+                "username": "named"
+              }
+            ],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": "exists-ignores-error",
+          "why": "the first mention has no username (an error), the second yields true"
+        },
+        {
+          "name": "all_ignores_error",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000010",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "x",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [
+              {
+                "id": "100000000000000040"
+              },
+              {
+                "id": "100000000000000041",
+                "bot": false
+              }
+            ],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": "all-ignores-error",
+          "why": "the first mention has no bot field (an error), the second yields false, so all is false"
+        }
+      ]
+    },
+    {
       "name": "member-and-reaction",
       "description": "Member join and reaction events; the rules exclude the bot's own reactions",
       "rules": [
@@ -1021,8 +1191,9 @@
       "true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true && true",
       "d.channel_id in bot.threads && !bot.threads[d.channel_id].archived",
       "size([[1]].map(x, x + x).map(x, x + x)) > 0",
-      "[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].exists(x, x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2)",
-      "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels"
+      "[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].exists(x, x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2 || x == 2)",
+      "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels",
+      "bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1)"
     ],
     "invalid": [
       {
@@ -1103,7 +1274,11 @@
       },
       {
         "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels",
-        "why": "cost just over the limit: 3,018,409"
+        "why": "cost just over the limit: 3,042,409"
+      },
+      {
+        "when": "bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1)",
+        "why": "cost over the limit: an evaluation error for every tracked DM channel, 13 times"
       }
     ],
     "costs": [
@@ -1114,88 +1289,103 @@
       },
       {
         "when": "d.type == 19",
-        "cost": 37,
-        "how": "== 8 + d.type (8 + d 8 + key 4) + 19 (8) + min(16384, 1)"
+        "cost": 277,
+        "how": "== 128 + d.type (128 + d 8 + key 4) + 19 (8) + min(16384, 1)"
       },
       {
         "when": "size(d.content) > 0",
-        "cost": 16432,
-        "how": "> 8 + size (8 + d.content (8 + 8 + 7) + 16384) + 0 (8) + min(1, 1)"
+        "cost": 16792,
+        "how": "> 128 + size (128 + d.content (128 + 8 + 7) + 16384) + 0 (8) + min(1, 1)"
       },
       {
         "when": "\"z\" in bot.dm_channels",
-        "cost": 45043,
-        "how": "in 8 + \"z\" 8 + bot.dm_channels (8 + 8 + 11) + 5000 × (8 + min(1, 32))"
+        "cost": 45283,
+        "how": "in 128 + \"z\" 8 + bot.dm_channels (128 + 8 + 11) + 5000 × (8 + min(1, 32))"
       },
       {
         "when": "bot.user_id in d.mentions.map(m, m.id)",
-        "cost": 16813,
-        "how": "in 8 + bot.user_id 23 + map (8 + d.mentions 24 + 250 × (8 + m.id (8 + 8 + 2)) + 250) + 250 × (8 + min(32, 1024))"
+        "cost": 47293,
+        "how": "in 128 + bot.user_id 143 + map (128 + d.mentions 144 + 250 × (8 + m.id (128 + 8 + 2)) + 250) + 250 × (8 + min(32, 1024))"
       },
       {
         "when": "d.mention_roles.exists(r, r in bot.role_ids)",
-        "cost": 172037,
-        "how": "exists 8 + d.mention_roles (8 + 8 + 13) + 250 × (8 + in (8 + r 8 + bot.role_ids 24 + 16 × (8 + min(1024, 32))))"
+        "cost": 232277,
+        "how": "exists 128 + d.mention_roles (128 + 8 + 13) + 250 × (8 + in (128 + r 8 + bot.role_ids 144 + 16 × (8 + min(1024, 32))))"
       },
       {
         "when": "has(d.guild_id) ? d.channel_id in bot.threads : false",
-        "cost": 200097,
-        "how": "?: 8 + has (8 + 24) + max(in (8 + d.channel_id 26 + bot.threads 23 + 5000 × (8 + min(16384, 32))), false 8)"
+        "cost": 200817,
+        "how": "?: 128 + has (128 + 144) + max(in (128 + d.channel_id 146 + bot.threads 143 + 5000 × (8 + min(16384, 32))), false 8)"
       },
       {
         "when": "{\"a\": d.content}[\"a\"] == \"\"",
-        "cost": 74,
-        "how": "== 8 + index (8 + map literal (8 + 1 + \"a\" 8 + d.content 23) + \"a\" 8 + key 1) + \"\" 8 + min(16384, 1)"
+        "cost": 554,
+        "how": "== 128 + index (128 + map literal (128 + 1 + \"a\" 8 + d.content 143) + \"a\" 8 + key 1) + \"\" 8 + min(16384, 1)"
       },
       {
         "when": "size([[1]].map(x, x + x).map(x, x + x)) > 0",
-        "cost": 143,
-        "how": "[[1]] 26 (s 1); first map 8 + 26 + 1 × (8 + 26) + 1 = 69 (s 2); second 8 + 69 + 1 × (8 + 28) + 1 = 114 (s 4); size 8 + 114 + 4; > 8 + 126 + 8 + 1"
+        "cost": 1103,
+        "how": "[[1]] 128 + 1 + [1] (128 + 1 + 8) = 266 (s 1); first map 128 + 266 + 1 × (8 + x + x (128 + 8 + 8 + 2)) + 1 = 549 (s 2); second 128 + 549 + 1 × (8 + 148) + 1 = 834 (s 4); size 128 + 834 + 4; > 128 + 966 + 8 + 1"
       },
       {
         "when": "[].exists(x, size(bot.dm_channels + bot.dm_channels) > 0)",
-        "cost": 16,
-        "how": "exists 8 + [] 8 + 0 × (8 + body): an empty list never evaluates the body"
+        "cost": 256,
+        "how": "exists 128 + [] 128 + 0 × (8 + body): an empty list never evaluates the body"
       },
       {
         "when": "d.mentions.filter(m, m.bot).size() > 0",
-        "cost": 23441,
-        "how": "> 8 + size (8 + filter (8 + d.mentions 24 + 250 × (8 + m.bot 19) + 250) + 16384, the bound of d.mentions) + 0 (8) + 1"
+        "cost": 53921,
+        "how": "> 128 + size (128 + filter (128 + d.mentions 144 + 250 × (8 + m.bot 139) + 250) + 16384, the bound of d.mentions) + 0 (8) + 1"
       },
       {
         "when": "!d.content.startsWith(\"!\")",
-        "cost": 16432,
-        "how": "! 8 + startsWith (8 + d.content 23 + 16384 + \"!\" (8 + 1))"
+        "cost": 16792,
+        "how": "! 128 + startsWith (128 + d.content 143 + 16384 + \"!\" (8 + 1))"
       },
       {
         "when": "-d.type * 2 < 0",
-        "cost": 61,
-        "how": "< 8 + * (8 + unary - (8 + d.type 20) + 2 (8)) + 0 (8) + 1"
+        "cost": 541,
+        "how": "< 128 + * (128 + unary - (128 + d.type 140) + 2 (8)) + 0 (8) + 1"
       },
       {
         "when": "d.mentions.map(m, m.bot, m.id).exists_one(i, i == bot.user_id)",
-        "cost": 31290,
-        "how": "exists_one 8 + map (8 + 24 + 250 × (8 + m.bot 19 + m.id 18) + 250 = 11532; e 1024) + 250 × (8 + == (8 + i 8 + bot.user_id 23 + min(1024, 32)))"
+        "cost": 151650,
+        "how": "exists_one 128 + map (128 + 144 + 250 × (8 + m.bot 139 + m.id 138) + 250 = 71772; e 1024) + 250 × (8 + == (128 + i 8 + bot.user_id 143 + min(1024, 32)))"
       },
       {
         "when": "b\"abc\" == b\"abc\"",
-        "cost": 27,
-        "how": "== 8 + 8 + 8 + min(3, 3)"
+        "cost": 147,
+        "how": "== 128 + 8 + 8 + min(3, 3)"
       },
       {
         "when": "bot.dm_channels.all(c, c != \"\")",
-        "cost": 165035,
-        "how": "all 8 + bot.dm_channels 27 + 5000 × (8 + != (8 + c 8 + \"\" 8 + min(32, 1)))"
+        "cost": 765275,
+        "how": "all 128 + bot.dm_channels 147 + 5000 × (8 + != (128 + c 8 + \"\" 8 + min(32, 1)))"
+      },
+      {
+        "when": "bot.dm_channels.exists(x, x.nope == 1)",
+        "cost": 1425275,
+        "how": "exists 128 + bot.dm_channels 147 + 5000 × (8 + == (128 + x.nope (128 + x 8 + key 4) + 1 (8) + min(32, 1))): one error counted for x.nope and one for == in every iteration"
+      },
+      {
+        "when": "bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1)",
+        "cost": 2850678,
+        "how": "2 × 1425275 + one || 128: within the limit"
+      },
+      {
+        "when": "bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1)",
+        "cost": 18530111,
+        "how": "13 × 1425275 + 12 × 128: over the limit (it was 2,925,551 before errors were counted)"
       },
       {
         "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels",
-        "cost": 2973358,
-        "how": "66 × 45043 + 65 × 8 (one || between each pair): within the limit"
+        "cost": 2996998,
+        "how": "66 × 45283 + 65 × 128 (one || between each pair): within the limit"
       },
       {
         "when": "\"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels || \"z\" in bot.dm_channels",
-        "cost": 3018409,
-        "how": "67 × 45043 + 66 × 8: over the limit"
+        "cost": 3042409,
+        "how": "67 × 45283 + 66 × 128: over the limit"
       }
     ]
   },
@@ -1261,9 +1451,9 @@
       ],
       "within_limit": true,
       "costs": {
-        "MESSAGE_CREATE": 2973350
+        "MESSAGE_CREATE": 2996870
       },
-      "why": "2 × (33 × 45043 + 32 × 8)"
+      "why": "2 × (33 × 45283 + 32 × 128)"
     },
     {
       "name": "over-limit",
@@ -1286,10 +1476,10 @@
       ],
       "within_limit": false,
       "costs": {
-        "MESSAGE_CREATE": 3018401,
-        "MESSAGE_UPDATE": 1486675
+        "MESSAGE_CREATE": 3042281,
+        "MESSAGE_UPDATE": 1498435
       },
-      "why": "MESSAGE_CREATE: (34 × 45043 + 33 × 8) + (33 × 45043 + 32 × 8); each rule alone is within the limit"
+      "why": "MESSAGE_CREATE: (34 × 45283 + 33 × 128) + (33 × 45283 + 32 × 128); each rule alone is within the limit"
     },
     {
       "name": "per-event-type",
@@ -1311,10 +1501,27 @@
       ],
       "within_limit": true,
       "costs": {
-        "MESSAGE_CREATE": 1531726,
-        "MESSAGE_UPDATE": 1531726
+        "MESSAGE_CREATE": 1543846,
+        "MESSAGE_UPDATE": 1543846
       },
       "why": "rules for different event types do not add up"
+    },
+    {
+      "name": "evaluation-errors",
+      "rules": [
+        {
+          "name": "errors",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1) || bot.dm_channels.exists(x, x.nope == 1)"
+        }
+      ],
+      "within_limit": false,
+      "costs": {
+        "MESSAGE_CREATE": 18530111
+      },
+      "why": "an evaluation error for every tracked DM channel, 13 times: 13 × 1425275 + 12 × 128 (§3.3 Errors)"
     }
   ]
 }
