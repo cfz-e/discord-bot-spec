@@ -8,12 +8,16 @@ The rules below apply to everyone, including AI coding agents ([AGENTS.md](AGENT
 
 ## Workflow
 
-1. For a change in meaning, open an issue first ([Issues](#issues)) unless the change is small and obvious. Wording fixes, tests and tooling can go straight to a pull request.
+1. Every proposal and every change in meaning starts as an issue with an assignee; work starts once it is assigned ([Issues](#issues)). Wording fixes, tests and tooling can go straight to a pull request.
 2. Create a branch from `main`. Do not push directly to `main`; every change goes through a pull request.
 3. Run `npm install`. This also installs the git hook that checks commit messages.
 4. Make your change and run `npm test` (validates the examples against the schemas, runs the deployer checks, verifies the test vectors).
 5. Open a pull request and fill in the template ([Pull requests](#pull-requests)). CI must pass before it can be merged.
 6. Pull requests are squash-merged, so the pull request title becomes the commit message on `main`.
+
+## Shared with bot repositories
+
+Bot repositories that implement these specifications adopt these sections as they are: [Commit messages](#commit-messages), [Pull requests](#pull-requests), [Issues](#issues) and [Triage and domain docs](#triage-and-domain-docs). A bot repository's own CONTRIBUTING.md points here and adds only what is specific to it: its commit scopes, issue forms and pull request template. A change merged into one of these sections applies to every bot repository from then on, with no change there.
 
 ## Commit messages
 
@@ -70,12 +74,23 @@ Use the issue forms ([`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/)); blan
 | **Specification change** | A proposal to add or change a rule, field, value or specification |
 | **Defect** | A contradiction between documents, a schema that accepts what the text forbids (or the reverse), a wrong example or test vector, a bug in `tools/` |
 
+- **Claim before you start.** Several people work on these repositories at once. Every proposal and every feature (in a bot repository: every feature request) starts as an issue, and the issue is assigned to the person who will do the work before anyone starts on it. Check the assignee first: when someone else holds the issue, agree with them in the issue before taking it over. One assignee per issue; unassign yourself when you stop. The pull request links the issue with `Closes #<n>`.
 - **Language:** English.
 - **Title:** `<area>: <summary>`, where `<area>` is one of the commit scopes above (for example `gateway-filter: allow string matching on message content`, `tools: check rejects a valid tarball`). Start the summary with a lowercase letter and do not end it with a period.
 - **One problem per issue.** Name the specification, version and section (for example `requirements v1 §5`).
 - **Proposals** state the problem first, then the change, then what changes for bots and what changes for deployers, and whether it would break a Draft or need a new version.
 - **Data rules** apply ([Data rules](#data-rules)): no real tokens, IDs, accounts or personal information in issues either.
 - A section that can be read in two ways is a defect: report it with the **Defect** form and quote both readings.
+
+## Triage and domain docs
+
+The details live in [`docs/agents/`](docs/agents/) and apply to this repository and to every bot repository alike, for people and AI coding agents:
+
+- [`issue-tracker.md`](docs/agents/issue-tracker.md): issues live in the GitHub Issues of the repository you work in, written as [Issues](#issues) says, with the commands to create, read, assign, link and close them.
+- [`triage-labels.md`](docs/agents/triage-labels.md): the triage labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`, which every repository has next to the labels of its issue forms.
+- [`domain.md`](docs/agents/domain.md): single-context domain docs, `GLOSSARY.md` and `docs/adr/` at the root of each repository, created when a term or decision is first settled.
+
+A bot repository keeps no copy of these files: its AGENTS.md links to them here.
 
 ## Specification rules
 

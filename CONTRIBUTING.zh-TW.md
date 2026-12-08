@@ -8,12 +8,16 @@
 
 ## 流程
 
-1. 會改變語意的修改，先開 issue（見 [Issue](#issue)），除非改動小而且明顯。措辭修正、測試與工具可以直接開 pull request。
+1. 每個提案與會改變語意的修改，都先開 issue 並指派負責人，指派後才開工（見 [Issue](#issue)）。措辭修正、測試與工具可以直接開 pull request。
 2. 從 `main` 開 branch。不要直接 push 到 `main`，所有變更都走 pull request。
 3. 執行 `npm install`，會一併安裝檢查 commit 訊息的 git hook。
 4. 修改完執行 `npm test`（用 schema 驗證範例、跑部署端檢查、驗證測試向量）。
 5. 開 pull request 並填寫範本（見 [Pull request](#pull-request)）。CI 通過才能合併。
 6. pull request 以 squash 合併，所以 pull request 標題會變成 `main` 上的 commit 訊息。
+
+## 與 bot repo 共用的規則
+
+實作這些規格的 bot repo 原封不動採用以下各節：[Commit 訊息](#commit-訊息)、[Pull request](#pull-request)、[Issue](#issue) 與 [Triage 與領域文件](#triage-與領域文件)。bot repo 自己的 CONTRIBUTING.md 指向這裡，只補上它特有的部分：commit scope、issue 表單與 pull request 範本。這幾節合併進來的修改，從此適用於所有 bot repo，bot repo 那邊不必跟著改。
 
 ## Commit 訊息
 
@@ -70,12 +74,23 @@ commit 前可以手動檢查訊息：`printf '%s\n' "<訊息>" | npx --no-instal
 | **Specification change** | 提議新增或修改規則、欄位、允許值或規格 |
 | **Defect** | 文件之間互相矛盾、schema 放過文字禁止的東西（或反過來）、範例或測試向量錯誤、`tools/` 的 bug |
 
+- **先認領再動工。** 這些 repo 有多人同時開發。每個提案與新功能（在 bot repo 就是每個 feature request）都先開 issue，並在任何人動工前指派給要做的人。先看 assignee：已經有別人認領時，先在 issue 裡跟對方講好再接手。一個 issue 只指派一人；不做了就把自己取消指派。pull request 用 `Closes #<n>` 連結該 issue。
 - **語言**：英文。
 - **標題**：`<area>: <summary>`，`<area>` 用上面的 commit scope（例如 `gateway-filter: allow string matching on message content`、`tools: check rejects a valid tarball`）。摘要用小寫字母開頭，結尾不加句號。
 - **一個 issue 只談一個問題。** 寫出規格名稱、版本與章節（例如 `requirements v1 §5`）。
 - **提案**先寫問題，再寫修改內容，接著寫 bot 要改什麼、部署端要改什麼，以及會不會破壞 Draft、需不需要出新版本。
 - **資料規則**同樣適用（見[資料規則](#資料規則)）：issue 裡也不能出現真實的 token、ID、帳號或個人資訊。
 - 一段文字能有兩種讀法，就是 defect：用 **Defect** 表單回報，並引用兩種讀法。
+
+## Triage 與領域文件
+
+細節寫在 [`docs/agents/`](docs/agents/)（英文），這個 repo 與所有 bot repo 都適用，人與 AI coding agent 都一樣：
+
+- [`issue-tracker.md`](docs/agents/issue-tracker.md)：issue 放在你工作的那個 repo 的 GitHub Issues，寫法照 [Issue](#issue) 一節，並列出開、讀、指派、連結、關閉 issue 的指令。
+- [`triage-labels.md`](docs/agents/triage-labels.md)：triage label `needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`，每個 repo 都要有，與它 issue 表單的 label 並存。
+- [`domain.md`](docs/agents/domain.md)：單一 context 的領域文件，每個 repo 根目錄的 `GLOSSARY.md` 與 `docs/adr/`，第一次確定術語或決策時才建立。
+
+bot repo 不複製這些檔案：它的 AGENTS.md 直接連到這裡。
 
 ## 規格規則
 
