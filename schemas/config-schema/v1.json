@@ -72,7 +72,8 @@
             "discord.bot_token",
             "discord.oauth.redirect_uri",
             "deployment.public_url",
-            "gateway.public_keys"
+            "gateway.public_keys",
+            "services.public_keys"
           ]
         },
         "x-toggle": {
@@ -312,7 +313,10 @@
                 "if": {
                   "properties": {
                     "x-platform-filled": {
-                      "const": "gateway.public_keys"
+                      "enum": [
+                        "gateway.public_keys",
+                        "services.public_keys"
+                      ]
                     }
                   }
                 },

@@ -10,9 +10,10 @@ Open specifications shared by **Discord bots** and the **tools that deploy them*
 |---|---|---|
 | [Gateway protocol v1](spec/gateway-protocol/v1.md) | How Discord Gateway events are delivered to a bot over HTTP: Ed25519-signed requests, deterministic event ids, retries. Test vectors: [`test-vectors/gateway-protocol/v1.json`](test-vectors/gateway-protocol/v1.json) | — |
 | [Gateway filter rules v1](spec/gateway-filter/v1.md) | Which Gateway events a forwarder delivers to a bot: rules the bot declares as CEL expressions in a restricted profile with a cost limit, the variables they see, and the state the forwarder tracks for them. Test vectors: [`test-vectors/gateway-filter/v1.json`](test-vectors/gateway-filter/v1.json) | — |
-| [Requirements v1](spec/requirements/v1.md) | `requirements.json`: what a bot needs from its environment (HTTP routes, SQL, queue, schedule, Gateway) and how it is installed (OAuth2 scopes, permissions) | [`schemas/requirements/v1.json`](schemas/requirements/v1.json) |
+| [Service protocol v1](spec/service-protocol/v1.md) | How a deployer's broker delivers calls from one bot to the operations another bot offers: Ed25519-signed requests, the acting Discord user, results and error codes, grants. Includes the operation list a provider may publish. Test vectors: [`test-vectors/service-protocol/v1.json`](test-vectors/service-protocol/v1.json) | [`schemas/service-protocol/v1.json`](schemas/service-protocol/v1.json) (operation list) |
+| [Requirements v1](spec/requirements/v1.md) | `requirements.json`: what a bot needs from its environment (HTTP routes, SQL, queue, schedule, Gateway, operations offered to and called on other bots) and how it is installed (OAuth2 scopes, permissions) | [`schemas/requirements/v1.json`](schemas/requirements/v1.json) |
 | [Config schema v1](spec/config-schema/v1.md) | `config.schema.json`: a JSON Schema for the bot's configuration, with `x-secret`, `x-generate`, `x-platform-filled`, `x-toggle` | [`schemas/config-schema/v1.json`](schemas/config-schema/v1.json) (meta schema) |
-| [JS module v1](spec/js-module/v1.md) | How a JavaScript bot is packaged and hosted: `createApp(config, ports)`, `fetch` / `handleJob` / `handleScheduled`, ports semantics | — |
+| [JS module v1](spec/js-module/v1.md) | How a JavaScript bot is packaged and hosted: `createApp(config, ports)`, `fetch` / `handleJob` / `handleScheduled`, ports semantics (including the `services` port for calling other bots) | — |
 
 How they fit together:
 
@@ -26,13 +27,14 @@ bot package (npm / release asset)
                     ▼
 deployer ── provisions SQL / queue / schedule, fills the configuration,
             starts the bot, delivers Gateway events ...... gateway-protocol v1
+            and calls between bots ....................... service-protocol v1
 ```
 
 - A bot's build **generates** `requirements.json` and `config.schema.json` from its own code and constants, and publishes them with every release. A deployer reads them without running any bot code.
-- `requirements.json` `"v"` and `"kind"` select every companion specification; see the version table in [requirements v1 §9](spec/requirements/v1.md#9-versioning). `"v": 1` with `"kind": "js-module"` means js-module v1, config-schema v1, gateway protocol v1 and gateway filter rules v1.
+- `requirements.json` `"v"` and `"kind"` select every companion specification; see the version table in [requirements v1 §10](spec/requirements/v1.md#10-versioning). `"v": 1` with `"kind": "js-module"` means js-module v1, config-schema v1, gateway protocol v1, gateway filter rules v1 and service protocol v1.
 - `kind: "container"` (bots in any language, packaged as an OCI image) is reserved for a later version.
 
-Examples (fake values, modelled on a real bot): [`examples/requirements.json`](examples/requirements.json), [`examples/config.schema.json`](examples/config.schema.json).
+Examples (fake values, modelled on a real bot): [`examples/requirements.json`](examples/requirements.json), [`examples/config.schema.json`](examples/config.schema.json), [`examples/service-operations.json`](examples/service-operations.json).
 
 **Building a bot.** [discord-bot-template](https://github.com/cfz-e/discord-bot-template) is a minimal bot that follows these specifications. Its README walks through the steps: [creating a bot from it](https://github.com/cfz-e/discord-bot-template#create-a-new-bot-from-this-template) and [releasing it](https://github.com/cfz-e/discord-bot-template#release).
 

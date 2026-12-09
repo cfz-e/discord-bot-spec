@@ -42,6 +42,11 @@ const valid = {
   "install: guild with bot and empty permissions": (d) => { d.discord.install.guild = { scopes: ["bot"], permissions: [] }; },
   "install: user only": (d) => { d.discord.install = { user: { scopes: ["applications.commands"] } }; },
   "install: guild and user": (d) => { d.discord.install.user = { scopes: ["applications.commands"] }; },
+  "services: calls only, no route needed": (d) => { d.services = { calls: true }; d.http.routes = d.http.routes.filter((r) => r.role !== "service-calls"); },
+  "services: provides without calls": (d) => { delete d.services.calls; },
+  "services: write operation without timeout": (d) => { d.services.provides.push({ name: "notes.add", description: "Adds a note.", kind: "write", input: { type: "object" } }); },
+  "services: name with several segments and digits": (d) => { d.services.provides[0].name = "a.b_2.c3"; },
+  "services: timeout 60": (d) => { d.services.provides[0].timeoutSeconds = 60; },
   "install: permission name not in the reference table (deployer check, not schema)": (d) => { d.discord.install.guild.permissions.push("SOME_FUTURE_PERMISSION"); },
 };
 for (const [name, mutate] of Object.entries(valid)) {
@@ -56,6 +61,23 @@ const invalid = {
   "kind container (reserved)": (d) => { d.kind = "container"; },
   "missing http": (d) => { delete d.http; },
   "unknown top-level field": (d) => { d.timers = {}; },
+  "services: empty object": (d) => { d.services = {}; },
+  "services: calls false": (d) => { d.services.calls = false; },
+  "services: empty provides": (d) => { d.services.provides = []; },
+  "services: provides without the service-calls route": (d) => { d.http.routes = d.http.routes.filter((r) => r.role !== "service-calls"); },
+  "services: service-calls route on another path": (d) => { d.http.routes.find((r) => r.role === "service-calls").path = "/calls"; },
+  "services: service-calls route without POST": (d) => { d.http.routes.find((r) => r.role === "service-calls").methods = ["GET"]; },
+  "services: operation name with a capital letter": (d) => { d.services.provides[0].name = "Notes.search"; },
+  "services: operation name with an empty segment": (d) => { d.services.provides[0].name = "notes..search"; },
+  "services: operation name with a slash": (d) => { d.services.provides[0].name = "notes/search"; },
+  "services: operation without description": (d) => { delete d.services.provides[0].description; },
+  "services: unknown kind": (d) => { d.services.provides[0].kind = "admin"; },
+  "services: input that is not an object schema": (d) => { d.services.provides[0].input = { type: "string" }; },
+  "services: input without type": (d) => { d.services.provides[0].input = { properties: {} }; },
+  "services: timeout 0": (d) => { d.services.provides[0].timeoutSeconds = 0; },
+  "services: timeout 61": (d) => { d.services.provides[0].timeoutSeconds = 61; },
+  "services: unknown operation field": (d) => { d.services.provides[0].public = true; },
+  "services: unknown services field": (d) => { d.services.uses = ["x"]; },
   "x- extension in a nested object": (d) => { d.queue["x-priority"] = 1; },
   "unknown route field": (d) => { d.http.routes[0].public = true; },
   "gateway without a gateway-events route": (d) => { d.http.routes = d.http.routes.filter((r) => r.role !== "gateway-events"); },
@@ -164,6 +186,20 @@ test("deployer checks: gateway needs exactly one gateway.public_keys field", () 
   assert.deepEqual(requirementsChecks(withoutGateway, noKeys), []);
 });
 
+test("deployer checks: duplicate service operation names", () => {
+  const doc = variant((d) => { d.services.provides.push(structuredClone(d.services.provides[0])); });
+  assert.ok(validate(doc), errorsOf(validate));
+  assert.deepEqual(requirementsChecks(doc), ["duplicate service operation name notes.search"]);
+});
+
+test("deployer checks: services.provides needs exactly one services.public_keys field", () => {
+  const noKeys = structuredClone(exampleConfigSchema);
+  delete noKeys.properties.services.properties.publicKeys["x-platform-filled"];
+  assert.deepEqual(requirementsChecks(example, noKeys), ["services.provides declared but config.schema.json has 0 services.public_keys fields (need exactly 1)"]);
+  const callsOnly = variant((d) => { d.services = { calls: true }; });
+  assert.deepEqual(requirementsChecks(callsOnly, noKeys), []);
+});
+
 test("example intents equal GUILDS | GUILD_MESSAGES | DIRECT_MESSAGES | MESSAGE_CONTENT", () => {
   assert.equal(example.gateway.intents, (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15));
 });
@@ -180,4 +216,16 @@ test("example permissions bitfield", () => {
   assert.equal(permissionsBitfield(example.discord.install.guild.permissions), "309237713984");
   assert.equal(permissionsBitfield([]), "0");
   assert.equal(permissionsBitfield(["BYPASS_SLOWMODE"]), (2n ** 52n).toString());
+});
+
+test("deployer checks: every service operation input compiles as a self-contained JSON Schema", async () => {
+  const { validateRequirements } = await import("../tools/validate.mjs");
+  assert.deepEqual(validateRequirements(example, exampleConfigSchema), []);
+  const external = variant((d) => { d.services.provides[0].input = { type: "object", properties: { q: { $ref: "https://example.test/q.json" } } }; });
+  assert.ok(validate(external), errorsOf(validate));
+  const errors = validateRequirements(external, exampleConfigSchema);
+  assert.equal(errors.length, 1, errors.join("; "));
+  assert.match(errors[0], /input of service operation notes\.search does not compile/);
+  const broken = variant((d) => { d.services.provides[0].input = { type: "object", properties: { q: { type: "nonsense" } } }; });
+  assert.equal(validateRequirements(broken, exampleConfigSchema).length, 1);
 });

@@ -1,0 +1,31 @@
+{
+  "v": 1,
+  "operations": [
+    {
+      "name": "notes.search",
+      "description": "Searches the notes the actor may read in the current server. Output: { notes: [{ id: string, title: string, excerpt: string }] }, at most `limit` entries.",
+      "kind": "read",
+      "input": {
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 5
+          }
+        },
+        "additionalProperties": false
+      },
+      "timeoutSeconds": 5
+    }
+  ]
+}

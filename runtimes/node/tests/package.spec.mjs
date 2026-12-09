@@ -81,4 +81,5 @@ test("capability check: gateway needs a bot token; limits are enforced", () => {
   assert.match(capabilityErrors(baseRequirements(), { hasToken: false, limits }).join(), /no bot token/);
   assert.match(capabilityErrors(baseRequirements(), { hasToken: true, limits: { ...limits, maxJobPayloadBytes: 10 } }).join(), /maxPayloadBytes/);
   assert.match(capabilityErrors(baseRequirements(), { hasToken: true, limits: { ...limits, maxTrackingDays: 7 } }).join(), /retention/);
+  assert.match(capabilityErrors({ ...baseRequirements(), services: { calls: true } }, { hasToken: true, limits }).join(), /no service broker/);
 });

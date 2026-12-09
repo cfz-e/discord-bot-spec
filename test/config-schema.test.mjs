@@ -31,6 +31,7 @@ test("all annotation values are accepted where allowed", () => {
     doc({ type: "string", "x-platform-filled": "discord.oauth.redirect_uri" }),
     doc({ type: "string", "x-platform-filled": "deployment.public_url" }),
     doc({ type: "array", "x-platform-filled": "gateway.public_keys" }),
+    doc({ type: "array", "x-platform-filled": "services.public_keys" }),
     doc({ type: "boolean", default: true, "x-toggle": true }),
     nested({ type: "boolean", default: false, "x-toggle": true, title: "Switch", description: "On or off." }),
     doc({ type: "array", items: { type: "object", properties: { k: { type: "string", "x-secret": true } } } }),
@@ -76,6 +77,8 @@ const invalid = {
   "value not in the fixed list": nested({ type: "string", "x-platform-filled": "discord.guild.id" }),
   "public_url typed as number": nested({ type: "number", "x-platform-filled": "deployment.public_url" }),
   "public_keys typed as string": nested({ type: "string", "x-platform-filled": "gateway.public_keys" }),
+  "services public_keys typed as string": nested({ type: "string", "x-platform-filled": "services.public_keys" }),
+  "services public_keys marked secret": nested({ type: "array", "x-secret": true, "x-platform-filled": "services.public_keys" }),
   "platform-filled without type": nested({ "x-platform-filled": "discord.application.id" }),
   "bot token not marked secret": nested({ type: "string", "x-platform-filled": "discord.bot_token" }),
   "non-secret source marked secret": nested({ type: "string", "x-secret": true, "x-platform-filled": "discord.application.id" }),
@@ -147,6 +150,7 @@ test("example schema compiles and accepts a filled configuration", () => {
     allowedGuildIds: ["100000000000000030"],
     masterKeys: [{ version: 1, key: random32() }],
     gateway: { publicKeys: ["0".repeat(63) + "2"] },
+    services: { publicKeys: ["0".repeat(63) + "3"] },
     features: { welcomeMessage: true },
   };
   assert.ok(validate(config), errorsOf(validate));

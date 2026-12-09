@@ -55,6 +55,9 @@ export function readTarball(file: string): Map<string, Buffer>;
 export function validateRequirements(doc: unknown, configSchema?: unknown): string[];
 export function validateConfigSchema(doc: unknown): string[];
 export function validateManifest(requirements: unknown, configSchema: unknown): string[];
+/** service protocol v1 §6: operation list a provider publishes at GET /service-calls. Pass `byteLength` to check the 256 KiB limit. */
+export function validateOperationList(doc: unknown, byteLength?: number): string[];
+export const MAX_OPERATION_LIST_BYTES: number;
 export const MAX_REQUIREMENTS_BYTES: number;
 export const ANNOTATION_KEYWORDS: readonly ["x-secret", "x-generate", "x-platform-filled", "x-toggle"];
 

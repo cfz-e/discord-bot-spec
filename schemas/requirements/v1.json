@@ -47,6 +47,9 @@
     },
     "discord": {
       "$ref": "#/$defs/discord"
+    },
+    "services": {
+      "$ref": "#/$defs/services"
     }
   },
   "patternProperties": {
@@ -69,6 +72,33 @@
               "routes": {
                 "contains": {
                   "$ref": "#/$defs/role-gateway-events"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "services"
+        ],
+        "properties": {
+          "services": {
+            "required": [
+              "provides"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "http": {
+            "properties": {
+              "routes": {
+                "contains": {
+                  "$ref": "#/$defs/role-service-calls"
                 }
               }
             }
@@ -112,6 +142,13 @@
               },
               "minContains": 0,
               "maxContains": 1
+            },
+            {
+              "contains": {
+                "$ref": "#/$defs/role-service-calls"
+              },
+              "minContains": 0,
+              "maxContains": 1
             }
           ]
         }
@@ -135,6 +172,16 @@
       "properties": {
         "role": {
           "const": "gateway-events"
+        }
+      }
+    },
+    "role-service-calls": {
+      "required": [
+        "role"
+      ],
+      "properties": {
+        "role": {
+          "const": "service-calls"
         }
       }
     },
@@ -189,7 +236,8 @@
           "enum": [
             "discord-interactions",
             "gateway-events",
-            "discord-oauth-callback"
+            "discord-oauth-callback",
+            "service-calls"
           ]
         }
       },
@@ -231,6 +279,23 @@
             "properties": {
               "path": {
                 "const": "/gateway-events"
+              },
+              "methods": {
+                "contains": {
+                  "const": "POST"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "$ref": "#/$defs/role-service-calls"
+          },
+          "then": {
+            "properties": {
+              "path": {
+                "const": "/service-calls"
               },
               "methods": {
                 "contains": {
@@ -543,6 +608,73 @@
           "items": {
             "const": "applications.commands"
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "services": {
+      "description": "Operations the bot offers to other bots, and whether it calls operations of other bots (requirements v1 §9, service protocol v1).",
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "provides": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/service-operation"
+          }
+        },
+        "calls": {
+          "description": "The bot calls operations of other bots through the services port. Which ones is decided by the operator's grants.",
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "service-operation": {
+      "type": "object",
+      "required": [
+        "name",
+        "description",
+        "kind",
+        "input"
+      ],
+      "properties": {
+        "name": {
+          "description": "Dot-separated segments of [a-z][a-z0-9_]*, unique within provides (deployer check).",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$"
+        },
+        "description": {
+          "description": "What the operation does and what its output looks like, for operators and for language models.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "kind": {
+          "enum": [
+            "read",
+            "write"
+          ]
+        },
+        "input": {
+          "description": "Self-contained JSON Schema (draft 2020-12) of the input object. Must compile (deployer check).",
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "object"
+            }
+          }
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
         }
       },
       "additionalProperties": false
