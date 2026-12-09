@@ -40,17 +40,23 @@ export function createLogger({ write = (line) => process.stdout.write(`${line}\n
     if (value instanceof Error) return { name: mask(value.name), message: mask(value.message) };
     if (depth >= MAX_DEPTH) return "[depth]";
     if (seen.has(value)) return "[cycle]";
+    // `seen` holds only the ancestors of the value being cleaned: a value is taken out again when
+    // it is left, so one that appears twice without containing itself is logged both times.
     seen.add(value);
-    if (Array.isArray(value)) return value.slice(0, MAX_ITEMS).map((v) => clean(v, depth + 1, seen) ?? null);
-    if (ArrayBuffer.isView(value)) return `[${value.byteLength} bytes]`;
-    const out = {};
-    let n = 0;
-    for (const key of Object.keys(value)) {
-      if (n++ >= MAX_ITEMS) break;
-      const v = clean(value[key], depth + 1, seen);
-      if (v !== undefined) Object.defineProperty(out, mask(key), { value: v, enumerable: true, writable: true, configurable: true });
+    try {
+      if (Array.isArray(value)) return value.slice(0, MAX_ITEMS).map((v) => clean(v, depth + 1, seen) ?? null);
+      if (ArrayBuffer.isView(value)) return `[${value.byteLength} bytes]`;
+      const out = {};
+      let n = 0;
+      for (const key of Object.keys(value)) {
+        if (n++ >= MAX_ITEMS) break;
+        const v = clean(value[key], depth + 1, seen);
+        if (v !== undefined) Object.defineProperty(out, mask(key), { value: v, enumerable: true, writable: true, configurable: true });
+      }
+      return out;
+    } finally {
+      seen.delete(value);
     }
-    return out;
   }
 
   function log(lvl, message, fields, source = "runtime") {

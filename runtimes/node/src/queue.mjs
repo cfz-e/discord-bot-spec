@@ -130,7 +130,9 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
   /** Claims due jobs up to the concurrency limit; returns the deliveries started. */
   function pump() {
     const startedNow = [];
-    while (active + startedNow.length < opts.concurrency) {
+    // deliver() takes its slot (`active`) before it first awaits, so `active` alone is the number
+    // of busy slots; `startedNow` is only what runDue() waits for.
+    while (active < opts.concurrency) {
       const row = q.next.get(now());
       if (!row) break;
       const lease = ++leaseCounter;
@@ -167,6 +169,11 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
   function arm() {
     if (!started) return;
     if (timer !== null) timers.clearTimeout(timer);
+    timer = null;
+    // Every slot is busy: nothing can start before a delivery ends, and the end of a delivery pumps
+    // and arms again (deliver's `finally`). A timer here would fire at once for a job that is
+    // already due, find no free slot and arm again, spinning until a slot is free.
+    if (active >= opts.concurrency) return;
     const t = q.nextDue.get().t;
     const wait = t === null ? opts.pollMs : Math.min(Math.max(0, t - now()), opts.pollMs, MAX_TIMER_MS);
     timer = timers.setTimeout(() => {

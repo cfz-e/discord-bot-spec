@@ -6,7 +6,7 @@ import { collectLogs, createFakeTimers, flush, tempDir } from "./helpers.mjs";
 
 const REQ = { delivery: "at-least-once", maxDelaySeconds: 3600, maxPayloadBytes: 64, minJobMinutes: 1, minAttempts: 3 };
 
-function setup(t, { handleJob = async () => {}, req = REQ, file } = {}) {
+function setup(t, { handleJob = async () => {}, req = REQ, file, options } = {}) {
   const path = file ?? join(tempDir(t, "queue"), "runtime.sqlite");
   const db = openDatabase(path, { synchronous: "FULL" });
   t.after(() => db.close());
@@ -25,6 +25,7 @@ function setup(t, { handleJob = async () => {}, req = REQ, file } = {}) {
     now: clock.now,
     timers: clock.timers,
     random: () => 1,
+    options,
   });
   return { db, path, queue, clock, calls, logs };
 }
@@ -173,6 +174,63 @@ test("the runner delivers on its own once started", async (t) => {
   await clock.advance(1_000);
   assert.equal(calls.length, 2);
   await queue.stop();
+});
+
+test("one pump fills every free slot, and no more than the concurrency limit", async (t) => {
+  const { queue, calls } = setup(t, { options: { concurrency: 4 } });
+  for (let i = 1; i <= 5; i++) await queue.enqueue(job(`j${i}`));
+  await queue.runDue();
+  assert.deepEqual(calls.map((c) => c.job.id), ["j1", "j2", "j3", "j4"]);
+  assert.equal(queue.list().length, 1);
+  await queue.runDue();
+  assert.equal(calls.length, 5);
+  assert.equal(queue.list().length, 0);
+});
+
+test("with every slot busy, a due job arms no timer and runs once a slot is free", async (t) => {
+  const release = [];
+  const { queue, clock, calls } = setup(t, { options: { concurrency: 2 }, handleJob: () => new Promise((r) => release.push(r)) });
+  // Record every timer delay the queue asks for (the fake timers are shared by reference).
+  const delays = [];
+  const setTimeoutFake = clock.timers.setTimeout;
+  clock.timers.setTimeout = (fn, ms) => {
+    delays.push(ms);
+    return setTimeoutFake(fn, ms);
+  };
+  for (const id of ["a", "b", "c"]) await queue.enqueue(job(id));
+  queue.start();
+  t.after(() => queue.stop(0));
+  await flush();
+  assert.equal(queue.active, 2);
+  assert.deepEqual(calls.map((c) => c.job.id), ["a", "b"]);
+  // "c" is due and waits for a slot: only the two delivery timeouts are pending, no pump timer.
+  assert.deepEqual(delays, [queue.jobTimeoutMs, queue.jobTimeoutMs]);
+  assert.equal(clock.pending(), 2);
+  await clock.advance(1_000);
+  assert.deepEqual(delays, [queue.jobTimeoutMs, queue.jobTimeoutMs], "no timer while every slot is busy");
+  assert.equal(calls.length, 2);
+  // A job enqueued meanwhile, due or delayed, does not arm one either.
+  await queue.enqueue(job("d"));
+  await queue.enqueue(job("e"), { delaySeconds: 30 });
+  assert.equal(delays.length, 2);
+
+  release[0]();
+  await flush();
+  assert.deepEqual(calls.map((c) => c.job.id), ["a", "b", "c"]);
+  assert.equal(queue.active, 2);
+  release[1]();
+  release[2]();
+  await flush();
+  assert.deepEqual(calls.map((c) => c.job.id), ["a", "b", "c", "d"]);
+  // With a slot free again the delayed job gets its timer.
+  assert.equal(delays.at(-1), 30_000);
+  release[3]();
+  await clock.advance(30_000);
+  assert.deepEqual(calls.map((c) => c.job.id), ["a", "b", "c", "d", "e"]);
+  release[4]();
+  await flush();
+  assert.equal(queue.list().length, 0);
+  assert.equal(queue.active, 0);
 });
 
 test("a database error in a timer callback or after a delivery is logged and backed off, never thrown", async (t) => {
