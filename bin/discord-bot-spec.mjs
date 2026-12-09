@@ -10,7 +10,7 @@ const USAGE = `Usage:
                                        validate, and write requirements.json and config.schema.json
                                        where package.json "exports" points.
   discord-bot-spec check               Check the package in the current directory as a deployer will
-                                       (exports, both files, migrations). For \`prepack\`.
+                                       (exports, the module, both files, migrations). For \`prepack\`.
   discord-bot-spec check <file.tgz>    The same checks on an \`npm pack\` tarball: what is actually
                                        shipped. Neither form runs bot code.`;
 
@@ -34,7 +34,7 @@ try {
     const { errors } = target === undefined ? checkPackage({ root }) : checkTarball(resolve(root, target));
     const what = target ?? "package";
     if (errors.length > 0) fail(`discord-bot-spec check failed for ${what}:\n${errors.map((e) => `  - ${e}`).join("\n")}`);
-    console.log(`discord-bot-spec: ${what} ok (requirements.json, config.schema.json, migrations)`);
+    console.log(`discord-bot-spec: ${what} ok (module, requirements.json, config.schema.json, migrations)`);
   } else {
     fail(USAGE);
   }
