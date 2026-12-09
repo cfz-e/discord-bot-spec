@@ -30,13 +30,29 @@ function specValidators() {
 
 /**
  * Checks a requirements.json document: requirements v1 schema, then the deployer checks
- * (§4 migration names, §6 cron ranges, §8 permission names, and config-schema v1 §7.4 when
- * `configSchema` is given). Returns error strings; empty means valid.
+ * (§4 migration names, §6 cron ranges, §8 permission names, §9 operation names and input schemas,
+ * and config-schema v1 §7.4 and §7.6 when `configSchema` is given). Returns error strings; empty
+ * means valid.
  */
 export function validateRequirements(doc, configSchema) {
   const validate = specValidators().requirements;
   if (!validate(doc)) return formatErrors(validate.errors).map((e) => `requirements.json ${e}`);
-  return requirementsChecks(doc, configSchema).map((e) => `requirements.json: ${e}`);
+  const errors = requirementsChecks(doc, configSchema).map((e) => `requirements.json: ${e}`);
+  for (const op of doc.services?.provides ?? []) {
+    const problem = inputSchemaProblem(op.input);
+    if (problem) errors.push(`requirements.json: input of service operation ${op.name} does not compile as a self-contained JSON Schema: ${problem}`);
+  }
+  return errors;
+}
+
+/** requirements v1 §9: an operation's `input` compiles without loading anything from outside the document. */
+function inputSchemaProblem(schema) {
+  try {
+    new Ajv2020({ strict: false, allErrors: true }).compile(schema);
+    return null;
+  } catch (err) {
+    return err.message;
+  }
 }
 
 /**

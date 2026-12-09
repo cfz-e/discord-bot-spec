@@ -1,5 +1,5 @@
 // Reference implementation of the deployer checks that JSON Schema cannot express:
-// config-schema v1 §7 and requirements v1 §4, §6, §7, §8. No I/O. The §7 rule checks use the
+// config-schema v1 §7 and requirements v1 §4, §6, §7, §8, §9. No I/O. The §7 rule checks use the
 // CEL parser through gateway-filter.mjs.
 import { gatewayRulesChecks } from "./gateway-filter.mjs";
 
@@ -118,7 +118,9 @@ export function permissionsBitfield(names = []) {
 
 /**
  * Reference implementation of the requirements v1 deployer checks (§4 migration names, §6 range
- * order, §7 gateway rules, §8 permission names) and of the cross-file check config-schema v1 §7.4.
+ * order, §7 gateway rules, §8 permission names, §9 operation names) and of the cross-file checks
+ * config-schema v1 §7.4 and §7.6. The §9 check that every `input` compiles needs a JSON Schema
+ * validator and lives in validate.mjs.
  * `configSchema` is optional.
  */
 export function requirementsChecks(req, configSchema) {
@@ -144,6 +146,15 @@ export function requirementsChecks(req, configSchema) {
     }
   }
   if (req.gateway) errors.push(...gatewayRulesChecks(req.gateway));
+  const ops = new Set();
+  for (const op of req.services?.provides ?? []) {
+    if (ops.has(op.name)) errors.push(`duplicate service operation name ${op.name}`);
+    ops.add(op.name);
+  }
+  if (req.services?.provides && configSchema) {
+    const n = countPlatformFilled(configSchema, "services.public_keys");
+    if (n !== 1) errors.push(`services.provides declared but config.schema.json has ${n} services.public_keys fields (need exactly 1)`);
+  }
   if (req.gateway && configSchema) {
     const n = countPlatformFilled(configSchema, "gateway.public_keys");
     if (n !== 1) errors.push(`gateway declared but config.schema.json has ${n} gateway.public_keys fields (need exactly 1)`);

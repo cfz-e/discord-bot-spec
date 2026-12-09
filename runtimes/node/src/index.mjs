@@ -104,6 +104,9 @@ export function capabilityErrors(requirements, { hasToken, limits }) {
       if (t.days > limits.maxTrackingDays) errors.push(`gateway.tracking.${kind}.days ${t.days} is above this runtime's retention ${limits.maxTrackingDays}`);
     }
   }
+  // requirements v1 §9: this runtime runs one bot and has no broker (service protocol v1), so there
+  // is no other bot to call and nobody to call this one.
+  if (requirements.services) errors.push("services is declared but this runtime runs a single bot and has no service broker");
   return errors;
 }
 
