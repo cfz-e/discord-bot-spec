@@ -33,8 +33,9 @@ export async function generate({ root, manifest, write = true }) {
   const requirementsText = formatJson(requirements);
   const configSchemaText = formatJson(configSchema);
   const errors = validateManifest(requirements, configSchema);
+  // The migration files are checked only against a list that passed validation.
+  if (errors.length === 0) errors.push(...migrationFileErrors(directoryReader(root), requirements));
   if (Buffer.byteLength(requirementsText) > MAX_REQUIREMENTS_BYTES) errors.push("requirements.json is larger than 256 KB (requirements v1 §1)");
-  errors.push(...migrationFileErrors(directoryReader(root), requirements));
   if (errors.length > 0) throw new SpecToolError("the generated files do not conform to discord-bot-spec v1", errors);
 
   if (write) {

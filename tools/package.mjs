@@ -38,6 +38,33 @@ function packagePath(value) {
   return rel;
 }
 
+/** The target of an `exports["."]` value: a string, or the first of the conditions "node", "import", "default" that leads to one. */
+function exportTarget(value, depth = 0) {
+  if (typeof value === "string") return value;
+  if (!isObject(value) || depth > 8) return null;
+  for (const condition of ["node", "import", "default"]) {
+    if (condition in value) {
+      const target = exportTarget(value[condition], depth + 1);
+      if (target) return target;
+    }
+  }
+  return null;
+}
+
+/**
+ * js-module v1 §2: the package-relative path of the ES module that `exports["."]` names. The value
+ * is a string or a conditions object, resolved with the "node", "import" and "default" conditions
+ * as the Node.js runtime does (runtimes/node/src/package-loader.mjs). Returns `{ path, error }`,
+ * one of them null.
+ */
+export function modulePath(pkg) {
+  const target = exportTarget(isObject(pkg) && isObject(pkg.exports) ? pkg.exports["."] : undefined);
+  if (!target) return { path: null, error: 'package.json exports["."] names no module for the "node", "import" or "default" condition (js-module v1 §2)' };
+  const path = packagePath(target);
+  if (path === null) return { path: null, error: 'package.json exports["."] must lead to a path starting with "./", without ".." (js-module v1 §2)' };
+  return { path, error: null };
+}
+
 /**
  * Reads the js-module v1 §2 layout from a parsed package.json.
  * Returns `{ layout, errors }`; `layout` is null when anything required is missing or malformed.
@@ -68,10 +95,15 @@ export function packageLayout(pkg) {
 /**
  * requirements v1 §4 / js-module v1 §2: every migration listed in requirements.json is in the
  * package at its path and matches its sha256. `readText(rel)` returns the file or undefined.
+ * Meant for a requirements.json that passed validateRequirements: a list or an entry of the wrong
+ * shape is that check's to report and is skipped here, never thrown on.
  */
 export function migrationFileErrors(readText, requirements) {
   const errors = [];
-  for (const m of requirements?.sql?.migrations ?? []) {
+  const list = requirements?.sql?.migrations;
+  if (!Array.isArray(list)) return errors;
+  for (const m of list) {
+    if (!isObject(m) || typeof m.path !== "string") continue;
     const content = readText(m.path);
     if (content === undefined) errors.push(`migration ${m.path} is listed in requirements.json but missing from the package`);
     else if (migrationSha256(content) !== m.sha256) errors.push(`migration ${m.path}: sha256 does not match requirements.json`);

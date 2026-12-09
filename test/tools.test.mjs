@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkPackage, checkTarball, generate, migrationSha256, readMigrations, SpecToolError } from "../tools/index.mjs";
+import { checkPackage, checkTarball, generate, migrationFileErrors, migrationSha256, readMigrations, SpecToolError } from "../tools/index.mjs";
 import { readJson } from "./helpers.mjs";
 
 const exampleRequirements = readJson("examples/requirements.json");
@@ -98,6 +98,23 @@ test("generate refuses a requirements.json whose migration checksums do not matc
   await assert.rejects(generate({ root, manifest: tampered }), /sha256 does not match/);
 });
 
+test("generate reports a malformed sql.migrations list as a SpecToolError", async (t) => {
+  const root = makePackage(t);
+  const bad = { ...manifest, buildRequirements: (input) => ({ ...manifest.buildRequirements(input), sql: { ...exampleRequirements.sql, migrations: [null] } }) };
+  await assert.rejects(generate({ root, manifest: bad }), (err) => err instanceof SpecToolError && err.errors.some((e) => e.includes("/sql/migrations")));
+  assert.throws(() => readFileSync(join(root, "dist", "requirements.json")), { code: "ENOENT" });
+});
+
+test("migrationFileErrors skips a list or an entry of the wrong shape instead of throwing", () => {
+  const read = () => undefined;
+  for (const requirements of [undefined, null, 5, { sql: 5 }, { sql: { migrations: 5 } }, { sql: { migrations: [null, 5, "x", {}, { path: 5 }] } }]) {
+    assert.deepEqual(migrationFileErrors(read, requirements), []);
+  }
+  assert.deepEqual(migrationFileErrors(read, { sql: { migrations: [null, { path: "migrations/0001_a.sql", sha256: "0".repeat(64) }] } }), [
+    "migration migrations/0001_a.sql is listed in requirements.json but missing from the package",
+  ]);
+});
+
 test("check passes for a generated package directory", async (t) => {
   const root = makePackage(t);
   await generate({ root, manifest });
@@ -117,6 +134,48 @@ test("check reports a migration changed after the build", async (t) => {
   assert.deepEqual(checkPackage({ root }).errors, ["migration migrations/0002_more.sql: sha256 does not match requirements.json"]);
 });
 
+test("check reports a malformed sql.migrations list as validation errors instead of throwing", async (t) => {
+  const root = makePackage(t);
+  await generate({ root, manifest });
+  const file = join(root, "dist", "requirements.json");
+  const requirements = JSON.parse(readFileSync(file, "utf8"));
+  for (const migrations of [[null], 5]) {
+    writeFileSync(file, JSON.stringify({ ...requirements, sql: { ...requirements.sql, migrations } }));
+    const { errors } = checkPackage({ root });
+    assert.ok(errors.some((e) => e.includes("/sql/migrations")), errors.join("\n"));
+    assert.ok(errors.every((e) => e.startsWith("requirements.json ")), errors.join("\n"));
+  }
+});
+
+test('check reports an exports["."] module that is not in the package directory', async (t) => {
+  const root = makePackage(t);
+  await generate({ root, manifest });
+  rmSync(join(root, "dist", "index.js"));
+  assert.deepEqual(checkPackage({ root }).errors, ['exports["."]: dist/index.js is not in the package directory (run the build first)']);
+});
+
+test('check resolves a conditional exports["."] and refuses one that names no module inside the package', async (t) => {
+  const withMain = (main) => makePackage(t, { ...PKG, exports: { ...PKG.exports, ".": main } });
+  for (const main of [{ types: "./dist/index.d.ts", import: "./dist/index.js" }, { node: { import: "./dist/index.js" }, default: "./dist/other.js" }, { default: "./dist/index.js" }]) {
+    const root = withMain(main);
+    await generate({ root, manifest });
+    assert.deepEqual(checkPackage({ root }).errors, [], JSON.stringify(main));
+  }
+  const missing = withMain({ types: "./dist/index.d.ts", import: "./dist/main.js" });
+  await generate({ root: missing, manifest });
+  assert.deepEqual(checkPackage({ root: missing }).errors, ['exports["."]: dist/main.js is not in the package directory (run the build first)']);
+  for (const main of [{ types: "./dist/index.d.ts", require: "./dist/index.js" }, ["./dist/index.js"], null]) {
+    const root = withMain(main);
+    await generate({ root, manifest });
+    assert.match(checkPackage({ root }).errors.join("\n"), /^package\.json exports\["\."\] names no module/, JSON.stringify(main));
+  }
+  for (const main of ["../outside.js", "dist/index.js", { import: "./dist/../../outside.js" }]) {
+    const root = withMain(main);
+    await generate({ root, manifest });
+    assert.match(checkPackage({ root }).errors.join("\n"), /^package\.json exports\["\."\] must lead to a path starting with "\.\/"/, JSON.stringify(main));
+  }
+});
+
 test("check <tarball> passes for what npm pack produced from a generated package", async (t) => {
   const root = makePackage(t);
   await generate({ root, manifest });
@@ -130,6 +189,13 @@ test('check <tarball> reports files the build wrote but package.json "files" lea
   const { errors } = checkTarball(npmPack(root));
   assert.ok(errors.some((e) => e.startsWith("requirements.json: dist/requirements.json is not in the tarball")), errors.join("\n"));
   assert.ok(errors.some((e) => e.startsWith("config.schema.json: dist/config.schema.json is not in the tarball")), errors.join("\n"));
+});
+
+test('check <tarball> reports an exports["."] module that package.json "files" leaves out', async (t) => {
+  const root = makePackage(t, { ...PKG, files: ["dist/requirements.json", "dist/config.schema.json", "migrations"] });
+  await generate({ root, manifest });
+  assert.deepEqual(checkPackage({ root }).errors, []);
+  assert.deepEqual(checkTarball(npmPack(root)).errors, ['exports["."]: dist/index.js is not in the tarball (add it to package.json "files")']);
 });
 
 test("check <tarball> reports a file that is not a tarball", (t) => {
