@@ -205,6 +205,41 @@ test("concurrent requests at the bot are capped (503) and maxConnections is set"
   assert.equal((await raw(port, { path: "/settings" })).status, 200);
 });
 
+test("a long streamed response waiting for the client does not pile up listeners on the response", async (t) => {
+  const CHUNKS = 24;
+  const chunk = new Uint8Array(256 * 1024); // larger than the socket's buffer: every write waits for "drain"
+  let res;
+  let drains = 0;
+  const closeListeners = [];
+  const app = {
+    fetch: async () => {
+      let sent = 0;
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            closeListeners.push(res.listenerCount("close"));
+            if (sent++ < CHUNKS) controller.enqueue(chunk);
+            else controller.close();
+          },
+        }),
+      );
+    },
+  };
+  const server = createHttpServer({ routes: ROUTES, publicUrl: "https://bot.example.test", getApp: () => app, log: createLogger({ write: () => {} }) });
+  server.prependListener("request", (_req, r) => {
+    res = r;
+    r.on("drain", () => drains++);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => new Promise((r) => server.close(r)));
+  const out = await raw(server.address().port, { path: "/settings" });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.length, CHUNKS * chunk.length);
+  assert.ok(drains > 10, `the response waited for "drain" ${drains} times`);
+  // At most the one wait in progress adds a "close" listener; earlier waits left none behind.
+  assert.ok(Math.max(...closeListeners) <= closeListeners[0] + 1, `"close" listeners while streaming: ${closeListeners.join(",")}`);
+});
+
 test("js-module v1 §3.3: fetch gets ctx.waitUntil and the response does not wait for the background work", async (t) => {
   let release;
   let ctxSeen;

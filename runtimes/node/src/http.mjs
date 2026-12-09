@@ -146,7 +146,18 @@ async function writeResponse(req, res, response) {
   // Stream the body unchanged (responses may be streamed for minutes).
   for await (const chunk of response.body) {
     if (res.destroyed) break;
-    if (!res.write(chunk)) await Promise.race([once(res, "drain"), once(res, "close")]);
+    if (!res.write(chunk)) {
+      // events.once() keeps the listeners of the event that did not fire; the signal removes them
+      // when the wait is over, so a long stream to a slow client does not pile them up on `res`.
+      // The once() that is aborted rejects with an AbortError; the race has settled by then and
+      // ignores it.
+      const waited = new AbortController();
+      try {
+        await Promise.race([once(res, "drain", { signal: waited.signal }), once(res, "close", { signal: waited.signal })]);
+      } finally {
+        waited.abort();
+      }
+    }
   }
   res.end();
 }
