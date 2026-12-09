@@ -75,6 +75,9 @@
   "schedule": {
     "cron": "0 * * * *"
   },
+  "timers": {
+    "maxPending": 256
+  },
   "gateway": {
     "protocol": 1,
     "intents": 37377,

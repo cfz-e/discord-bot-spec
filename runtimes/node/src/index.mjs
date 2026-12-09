@@ -107,6 +107,8 @@ export function capabilityErrors(requirements, { hasToken, limits }) {
   // requirements v1 §9: this runtime runs one bot and has no broker (service protocol v1), so there
   // is no other bot to call and nobody to call this one.
   if (requirements.services) errors.push("services is declared but this runtime runs a single bot and has no service broker");
+  // requirements v1 §10: not implemented yet in this runtime.
+  if (requirements.timers) errors.push("timers is declared but this runtime does not implement timers yet");
   return errors;
 }
 

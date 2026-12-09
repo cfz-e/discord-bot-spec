@@ -114,6 +114,7 @@ The bot token comes from `DISCORD_BOT_TOKEN` or `--bot-token-file` only. Secrets
 
 - **Discord Interactions need a public HTTPS URL.** Interactions are HTTP requests signed by Discord, so a bot with a `discord-interactions` route only receives them when Discord can reach `<public URL><path>` over HTTPS (for example through a tunnel or reverse proxy you set up), and you set the application's Interactions Endpoint URL to it. Interactions received over the Gateway cannot be turned into Discord-signed requests, so this runtime does not try.
 - **One bot per process and per data directory.** No sharding: a bot that Discord requires to shard (close code 4011) cannot run.
+- **No timers yet.** A bot that declares `timers` (requirements v1 §10) is refused at start.
 - **No service calls.** With one bot per process there is no broker (service protocol v1): a bot that declares `services` (requirements v1 §9) is refused at start.
 - **No sandbox.** The bot runs in this process with full Node.js access. js-module v1 §1 forbids a bot from reading files or the environment, but nothing here enforces it: run only bots you trust. The SQL checks above limit what an SQL injection in the bot could do; they are not a sandbox.
 - The `fetch` port is the global `fetch` (no added timeout, no proxy).

@@ -11,9 +11,9 @@ Open specifications shared by **Discord bots** and the **tools that deploy them*
 | [Gateway protocol v1](spec/gateway-protocol/v1.md) | How Discord Gateway events are delivered to a bot over HTTP: Ed25519-signed requests, deterministic event ids, retries. Test vectors: [`test-vectors/gateway-protocol/v1.json`](test-vectors/gateway-protocol/v1.json) | — |
 | [Gateway filter rules v1](spec/gateway-filter/v1.md) | Which Gateway events a forwarder delivers to a bot: rules the bot declares as CEL expressions in a restricted profile with a cost limit, the variables they see, and the state the forwarder tracks for them. Test vectors: [`test-vectors/gateway-filter/v1.json`](test-vectors/gateway-filter/v1.json) | — |
 | [Service protocol v1](spec/service-protocol/v1.md) | How a deployer's broker delivers calls from one bot to the operations another bot offers: Ed25519-signed requests, the acting Discord user, results and error codes, grants. Test vectors: [`test-vectors/service-protocol/v1.json`](test-vectors/service-protocol/v1.json) | — |
-| [Requirements v1](spec/requirements/v1.md) | `requirements.json`: what a bot needs from its environment (HTTP routes, SQL, queue, schedule, Gateway, operations offered to and called on other bots) and how it is installed (OAuth2 scopes, permissions) | [`schemas/requirements/v1.json`](schemas/requirements/v1.json) |
+| [Requirements v1](spec/requirements/v1.md) | `requirements.json`: what a bot needs from its environment (HTTP routes, SQL, queue, schedule, timers, Gateway, operations offered to and called on other bots) and how it is installed (OAuth2 scopes, permissions) | [`schemas/requirements/v1.json`](schemas/requirements/v1.json) |
 | [Config schema v1](spec/config-schema/v1.md) | `config.schema.json`: a JSON Schema for the bot's configuration, with `x-secret`, `x-generate`, `x-platform-filled`, `x-toggle` | [`schemas/config-schema/v1.json`](schemas/config-schema/v1.json) (meta schema) |
-| [JS module v1](spec/js-module/v1.md) | How a JavaScript bot is packaged and hosted: `createApp(config, ports)`, `fetch` / `handleJob` / `handleScheduled`, ports semantics (including the `services` port for calling other bots) | — |
+| [JS module v1](spec/js-module/v1.md) | How a JavaScript bot is packaged and hosted: `createApp(config, ports)`, `fetch` / `handleJob` / `handleScheduled` / `handleTimer`, ports semantics (including the `services` port for calling other bots) | — |
 
 How they fit together:
 
@@ -31,7 +31,7 @@ deployer ── provisions SQL / queue / schedule, fills the configuration,
 ```
 
 - A bot's build **generates** `requirements.json` and `config.schema.json` from its own code and constants, and publishes them with every release. A deployer reads them without running any bot code.
-- `requirements.json` `"v"` and `"kind"` select every companion specification; see the version table in [requirements v1 §10](spec/requirements/v1.md#10-versioning). `"v": 1` with `"kind": "js-module"` means js-module v1, config-schema v1, gateway protocol v1, gateway filter rules v1 and service protocol v1.
+- `requirements.json` `"v"` and `"kind"` select every companion specification; see the version table in [requirements v1 §11](spec/requirements/v1.md#11-versioning). `"v": 1` with `"kind": "js-module"` means js-module v1, config-schema v1, gateway protocol v1, gateway filter rules v1 and service protocol v1.
 - `kind: "container"` (bots in any language, packaged as an OCI image) is reserved for a later version.
 
 Examples (fake values, modelled on a real bot): [`examples/requirements.json`](examples/requirements.json), [`examples/config.schema.json`](examples/config.schema.json).
