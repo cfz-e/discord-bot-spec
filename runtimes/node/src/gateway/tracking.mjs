@@ -1,5 +1,6 @@
 // Tracked state of gateway filter rules v1 §5, kept in the runtime database and mirrored in memory:
-// owned threads (archived flag, parent_id), DM channels and the bot's managed roles per guild.
+// owned threads (archived flag, parent_id), DM channels and the bot's managed roles per guild, and
+// the watched channels the bot sets through the gateway port (js-module v1 §4.7).
 //
 // - Entries are kept for at least the declared number of days after the last event (§5) and
 //   pruned after that; the bound per kind is `maxEntries` (default 5000, the number of tracked
@@ -7,6 +8,8 @@
 //   entries seen longest ago first.
 // - State belongs to one bot user: when READY reports another user id, the state is cleared (§5:
 //   one bot's state is never visible to another bot's rules).
+// - Watched channels are set by the bot, never derived from events, and neither expire nor are
+//   evicted; `setWatched` replaces the whole list in one transaction.
 // - Only snowflake ids are stored, so no key can collide with an object built-in.
 import { FILTER_COST } from "../../../../tools/gateway-filter.mjs";
 import { isSnowflake } from "../util.mjs";
@@ -23,15 +26,17 @@ const TABLES = `
 CREATE TABLE IF NOT EXISTS tracked_threads (thread_id TEXT PRIMARY KEY, archived INTEGER NOT NULL, parent_id TEXT NOT NULL, last_seen INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tracked_dm_channels (channel_id TEXT PRIMARY KEY, last_seen INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS managed_roles (guild_id TEXT NOT NULL, role_id TEXT NOT NULL, PRIMARY KEY (guild_id, role_id));
+CREATE TABLE IF NOT EXISTS watched_channels (channel_id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS runtime_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`;
 
-export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEntries = DEFAULT_TRACKING_BOUND }) {
+export function createTracker({ db, tracking = {}, watch = null, now = () => Date.now(), maxEntries = DEFAULT_TRACKING_BOUND }) {
   if (maxEntries < MIN_TRACKING_BOUND) throw new Error(`the tracking bound must be at least ${MIN_TRACKING_BOUND} (gateway filter rules v1 §5)`);
   db.exec(TABLES);
   const threadsOn = Boolean(tracking.threads);
   const dmOn = Boolean(tracking.dmChannels);
   const threadDays = tracking.threads?.days ?? 0;
   const dmDays = tracking.dmChannels?.days ?? 0;
+  const watchMax = watch?.channels?.max ?? 0;
 
   const q = {
     getState: db.prepare("SELECT value FROM runtime_state WHERE key = ?"),
@@ -49,6 +54,7 @@ export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEn
   const threads = new Map();
   const dms = new Map();
   const roles = new Map();
+  let watched = [];
   let userId = q.getState.get("user_id")?.value ?? "";
   let threadsView = null;
   let dmView = null;
@@ -59,6 +65,9 @@ export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEn
     roles.clear();
     if (threadsOn) for (const r of db.prepare("SELECT thread_id, archived, parent_id, last_seen FROM tracked_threads ORDER BY last_seen").all()) threads.set(r.thread_id, { archived: r.archived === 1, parent_id: r.parent_id, last_seen: r.last_seen, written: r.last_seen });
     if (dmOn) for (const r of db.prepare("SELECT channel_id, last_seen FROM tracked_dm_channels ORDER BY last_seen").all()) dms.set(r.channel_id, { last_seen: r.last_seen, written: r.last_seen });
+    // A list longer than the declared max (a release that lowered it) is cut down, keeping the lowest ids.
+    watched = watchMax > 0 ? db.prepare("SELECT channel_id FROM watched_channels ORDER BY length(channel_id), channel_id").all().map((r) => r.channel_id) : [];
+    if (watched.length > watchMax) replaceWatched(watched.slice(0, watchMax));
     for (const r of db.prepare("SELECT guild_id, role_id FROM managed_roles").all()) {
       if (!roles.has(r.guild_id)) roles.set(r.guild_id, new Set());
       roles.get(r.guild_id).add(r.role_id);
@@ -71,8 +80,22 @@ export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEn
   }
 
   function clearAll() {
-    db.exec("DELETE FROM tracked_threads; DELETE FROM tracked_dm_channels; DELETE FROM managed_roles;");
+    db.exec("DELETE FROM tracked_threads; DELETE FROM tracked_dm_channels; DELETE FROM managed_roles; DELETE FROM watched_channels;");
     load();
+  }
+
+  function replaceWatched(ids) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec("DELETE FROM watched_channels");
+      const ins = db.prepare("INSERT INTO watched_channels (channel_id) VALUES (?)");
+      for (const id of ids) ins.run(id);
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+    watched = ids;
   }
 
   function evict(map, del) {
@@ -132,7 +155,18 @@ export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEn
         for (const [id, e] of threads) threadsView[id] = { archived: e.archived, parent_id: e.parent_id };
       }
       if (!dmView) dmView = [...dms.keys()];
-      return { user_id: userId, role_ids: guildId && roles.has(guildId) ? [...roles.get(guildId)] : [], threads: threadsView, dm_channels: dmView };
+      return { user_id: userId, role_ids: guildId && roles.has(guildId) ? [...roles.get(guildId)] : [], threads: threadsView, dm_channels: dmView, watched_channels: watched };
+    },
+    /**
+     * Replaces the watched channels (gateway filter rules v1 §5, js-module v1 §4.7). `ids` are
+     * snowflakes without duplicates, at most the declared max (checked by the port). The new list
+     * applies to the events evaluated after this returns; an unchanged list is not written.
+     */
+    setWatched(ids) {
+      if (watchMax === 0) throw new Error("gateway.watch is not declared");
+      if (ids.length > watchMax) throw new RangeError(`at most ${watchMax} watched channels`);
+      if (ids.length === watched.length && ids.every((id, i) => id === watched[i])) return;
+      replaceWatched(Object.freeze([...ids]));
     },
     /** State updates for one dispatch (§5), applied after the rules (§2 step 4). */
     apply(t, d) {
@@ -227,6 +261,6 @@ export function createTracker({ db, tracking = {}, now = () => Date.now(), maxEn
       for (const [id, e] of threads) if (e.written !== e.last_seen) q.upThread.run(id, e.archived ? 1 : 0, e.parent_id, e.last_seen);
       for (const [id, e] of dms) if (e.written !== e.last_seen) q.upDm.run(id, e.last_seen);
     },
-    sizes: () => ({ threads: threads.size, dmChannels: dms.size, guildsWithRoles: roles.size }),
+    sizes: () => ({ threads: threads.size, dmChannels: dms.size, guildsWithRoles: roles.size, watchedChannels: watched.length }),
   };
 }

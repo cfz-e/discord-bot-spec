@@ -470,6 +470,31 @@
             }
           },
           "additionalProperties": false
+        },
+        "watch": {
+          "description": "The bot sets a list of watched channels at run time, exposed to the rules as bot.watched_channels (gateway filter rules v1 §5).",
+          "type": "object",
+          "required": [
+            "channels"
+          ],
+          "properties": {
+            "channels": {
+              "type": "object",
+              "required": [
+                "max"
+              ],
+              "properties": {
+                "max": {
+                  "description": "Longest list of watched channel ids the bot will set.",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

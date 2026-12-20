@@ -19,6 +19,8 @@ const ARCHIVED_THREAD = "100000000000000021";
 const DM = "100000000000000060";
 const ROLE = "100000000000000070";
 const USER = "100000000000000040";
+const WATCHED = "100000000000000011";
+const UNOWNED_THREAD = "100000000000000022";
 
 const bot = {
   user_id: BOT,
@@ -28,6 +30,7 @@ const bot = {
     [ARCHIVED_THREAD]: { archived: true, parent_id: PARENT },
   },
   dm_channels: [DM],
+  watched_channels: [WATCHED],
 };
 
 const author = { id: USER, username: "test-user", bot: false };
@@ -115,6 +118,27 @@ const memberReactionCases = [
   ["dm_reaction", "MESSAGE_REACTION_ADD", (() => { const d = structuredClone(reactionAdd); delete d.guild_id; delete d.member; return d; })(), null, "reaction in a DM (no guild_id)"],
   ["reaction_removed", "MESSAGE_REACTION_REMOVE", reactionRemove, "reaction-remove", "removal carries no message_author_id, so the rule cannot test the message author"],
   ["own_reaction_removed", "MESSAGE_REACTION_REMOVE", { ...reactionRemove, user_id: BOT }, null, "the rule excludes the bot's own removal"],
+];
+
+// Watched channels (§4, §5): the example's mention rule, then a rule for the channels the bot set.
+const watchedRules = [
+  example.gateway.rules.find((r) => r.name === "mention"),
+  { name: "watched", events: ["MESSAGE_CREATE"], when: "has(d.guild_id) && d.channel_id in bot.watched_channels && !(has(d.author.bot) && d.author.bot)" },
+];
+const watchedCases = [
+  ["watched_channel_message", "MESSAGE_CREATE", message({ channel_id: WATCHED }), "watched", "message in a watched channel"],
+  ["mention_in_watched_channel", "MESSAGE_CREATE", message({ channel_id: WATCHED, mentions: [{ id: BOT, bot: true }] }), "mention", "first matching rule wins: mention comes before watched"],
+  ["other_bot_in_watched_channel", "MESSAGE_CREATE", message({ channel_id: WATCHED, author: { id: "100000000000000042", username: "other-bot", bot: true } }), null, "the watched rule leaves out messages of other bots"],
+  ["own_message_in_watched_channel", "MESSAGE_CREATE", message({ channel_id: WATCHED, author: { id: BOT, bot: true } }), null, "pre-filter: the bot's own message"],
+  ["unwatched_channel_message", "MESSAGE_CREATE", message({}), null, "the channel is not in bot.watched_channels"],
+  ["thread_under_watched_channel", "MESSAGE_CREATE", message({ channel_id: UNOWNED_THREAD }), null, "a thread under a watched channel is not watched: channel_id is the thread id (§5)"],
+  ["watched_channel_dm_lookalike", "MESSAGE_CREATE", (() => { const d = message({ channel_id: WATCHED }); delete d.guild_id; return d; })(), null, "the rule needs guild_id"],
+];
+// A bot that declares gateway.watch but has not set a list yet (§4: empty until the bot sets one).
+const emptyWatchBot = { ...bot, watched_channels: [] };
+const emptyWatchCases = [
+  ["empty_list", "MESSAGE_CREATE", message({ channel_id: WATCHED }), null, "bot.watched_channels is empty, so no channel is watched"],
+  ["empty_list_mention", "MESSAGE_CREATE", message({ channel_id: WATCHED, mentions: [{ id: BOT, bot: true }] }), "mention", "other rules are unaffected"],
 ];
 
 const tooLong =`${"true && ".repeat(256)}true`;
@@ -206,13 +230,15 @@ const costRuleSets = [
 
 const vectors = {
   spec: "Gateway filter rules v1",
-  note: "Fake ids only. Expected results are written by hand from the specification (scripts/gen-gateway-filter-vectors.mjs).",
+  note: "Fake ids only. Expected results are written by hand from the specification (scripts/gen-gateway-filter-vectors.mjs). A rule set with its own bot is evaluated with that bot instead of the top-level one.",
   bot,
   rule_sets: [
     { name: "example", description: "The rules of examples/requirements.json", rules: example.gateway.rules, cases: exampleCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
     { name: "fall-through", description: "Errors and non-boolean results do not match (§2 step 3)", rules: fallThroughRules, cases: fallThroughCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
     { name: "evaluation-errors", description: "CEL ignores some evaluation errors; a rule that ends in one does not match (§2 step 3, §3.3 Errors)", rules: errorRules, cases: errorCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
     { name: "member-and-reaction", description: "Member join and reaction events; the rules exclude the bot's own reactions", rules: memberReactionRules, cases: memberReactionCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
+    { name: "watched", description: "Messages in the channels the bot set as watched (§4, §5)", rules: watchedRules, cases: watchedCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
+    { name: "watched-empty", description: "The same rules for a bot whose list of watched channels is empty; this set's bot replaces the top-level bot", bot: emptyWatchBot, rules: watchedRules, cases: emptyWatchCases.map(([name, t, d, expected, why]) => ({ name, t, d, expected, why })) },
   ],
   expressions: {
     valid: expressions.valid,

@@ -24,7 +24,7 @@ for (const set of vectors.rule_sets) {
   const filter = compileGatewayRules(set.rules);
   for (const c of set.cases) {
     test(`decision [${set.name}] ${c.name}: ${c.why}`, () => {
-      assert.equal(filter.decide({ t: c.t, d: structuredClone(c.d), bot: vectors.bot }), c.expected);
+      assert.equal(filter.decide({ t: c.t, d: structuredClone(c.d), bot: set.bot ?? vectors.bot }), c.expected);
     });
   }
 }
@@ -158,7 +158,7 @@ for (const set of vectors.cost_rule_sets) {
   test(`cost rule set [${set.name}] is ${set.within_limit ? "within" : "over"} the limit: ${set.why}`, () => {
     if (set.costs) assert.deepEqual(Object.fromEntries(gatewayRulesCost(set.rules)), set.costs);
     for (const cost of gatewayRulesCost(set.rules).values()) assert.ok(Number.isSafeInteger(cost));
-    const gateway = { protocol: 1, intents: 1 | (1 << 12), tracking: { threads: { days: 1 }, dmChannels: { days: 1 } }, rules: set.rules };
+    const gateway = { protocol: 1, intents: 1 | (1 << 12), tracking: { threads: { days: 1 }, dmChannels: { days: 1 } }, watch: { channels: { max: 1000 } }, rules: set.rules };
     const errors = gatewayRulesChecks(gateway);
     if (set.within_limit) {
       assert.deepEqual(errors, []);
@@ -203,10 +203,29 @@ const checkCases = {
   "expression over the cost limit": [(g) => { g.rules[0].when = "bot.dm_channels.exists(x, x in bot.dm_channels)"; }, "gateway rule mention: cost is 1001455275, more than 3000000"],
   "bot.threads without tracking.threads": [(g) => { delete g.tracking.threads; }, "gateway rules use bot.threads but tracking.threads is not declared"],
   "bot.dm_channels without tracking.dmChannels": [(g) => { delete g.tracking.dmChannels; }, "gateway rules use bot.dm_channels but tracking.dmChannels is not declared"],
+  "bot.watched_channels without watch": [(g) => { g.rules.push(watchedRule); delete g.watch; }, "gateway rules use bot.watched_channels but watch is not declared"],
   "unknown bot field": [(g) => { g.rules[0].when = "bot.owner_id == \"1\""; }, "gateway rules use unknown field bot.owner_id"],
   "tracking.threads without GUILDS": [(g) => { g.intents &= ~1; }, "tracking.threads needs the GUILDS intent"],
   "tracking.dmChannels without DIRECT_MESSAGES": [(g) => { g.intents &= ~(1 << 12); }, "tracking.dmChannels needs the DIRECT_MESSAGES intent"],
 };
+
+const watchedRule = { name: "watched", events: ["MESSAGE_CREATE"], when: "has(d.guild_id) && d.channel_id in bot.watched_channels" };
+
+test("deployer checks: a rule that uses bot.watched_channels passes with watch", () => {
+  const g = baseGateway();
+  g.rules.push(watchedRule);
+  assert.deepEqual(gatewayRulesChecks(g), []);
+});
+
+test("bot.watched_channels is bounded by the largest watch.channels.max, whatever the list holds", () => {
+  const when = "d.channel_id in bot.watched_channels";
+  // in: 8 + 120 + d.channel_id (8 + 120 + 8 + 10) + bot.watched_channels (8 + 120 + 8 + 16) + 1000 × (8 + min(16384, 32))
+  assert.equal(filterExpressionCost(when), 128 + 146 + 152 + FILTER_COST.watchedEntries * 40);
+  const filter = compileGatewayRules([{ name: "w", events: ["MESSAGE_CREATE"], when }]);
+  const d = { id: "1", channel_id: "5", guild_id: "9", author: { id: "2" } };
+  assert.equal(filter.decide({ t: "MESSAGE_CREATE", d, bot: { user_id: "3", watched_channels: ["5"] } }), "w");
+  assert.equal(filter.decide({ t: "MESSAGE_CREATE", d, bot: { user_id: "3" } }), null);
+});
 
 test("deployer checks: the example gateway passes", () => {
   assert.deepEqual(gatewayRulesChecks(baseGateway()), []);

@@ -14,6 +14,7 @@ export interface BotFacts {
   role_ids?: string[];
   threads?: Record<string, { archived: boolean; parent_id: string }>;
   dm_channels?: string[];
+  watched_channels?: string[];
 }
 
 export const FILTER_LIMITS: Readonly<{ maxRules: number; maxExpressionBytes: number }>;
@@ -27,6 +28,7 @@ export const FILTER_COST: Readonly<{
   idSize: number;
   roleIds: number;
   trackedEntries: number;
+  watchedEntries: number;
   maxCostPerEvent: number;
 }>;
 export const GATEWAY_EVENT_TYPES: readonly string[];
