@@ -18,12 +18,14 @@ export const FILTER_COST = Object.freeze({
   eventEntries: 250,
   /** Size of each entry of a list or map in `d`, and of every value selected or indexed from one. */
   entrySize: 1024,
-  /** Size of `t`, of `bot.user_id`, and of each entry of `bot.role_ids`, `bot.dm_channels` and `bot.threads`. */
+  /** Size of `t`, of `bot.user_id`, and of each entry of `bot.role_ids`, `bot.dm_channels`, `bot.watched_channels` and `bot.threads`. */
   idSize: 32,
   /** Entries of `bot.role_ids`. */
   roleIds: 16,
   /** Entries of `bot.threads` and of `bot.dm_channels`. */
   trackedEntries: 5000,
+  /** Entries of `bot.watched_channels`: the largest `gateway.watch.channels.max` (requirements v1 §7). */
+  watchedEntries: 1000,
   /** Largest allowed sum of the costs of the rules that apply to one event type. */
   maxCostPerEvent: 3000000,
 });
@@ -144,11 +146,12 @@ function botField(name, cost) {
     case "user_id": return bound(ID, ID, 1, cost);
     case "role_ids": return bound(C.roleIds * ID, C.roleIds, ID, cost);
     case "dm_channels": return bound(C.trackedEntries * ID, C.trackedEntries, ID, cost);
+    case "watched_channels": return bound(C.watchedEntries * ID, C.watchedEntries, ID, cost);
     case "threads": return bound(C.trackedEntries * 2 * ID, C.trackedEntries, ID, cost);
     default: return bound(ID, ID, ID, cost); // rejected by the deployer checks anyway
   }
 }
-const BOT_SIZE = ID + C.roleIds * ID + 3 * C.trackedEntries * ID;
+const BOT_SIZE = ID + C.roleIds * ID + 3 * C.trackedEntries * ID + C.watchedEntries * ID;
 
 /** The bound of a value selected or indexed from `a` (an entry of `a`, or a part of one). */
 function part(a, cost) {
@@ -180,7 +183,7 @@ function nodeCost(node, scope) {
       if (scope.has(args)) return { ...scope.get(args), cost: S };
       if (args === "t") return bound(ID, ID, 1, S);
       if (args === "d") return EVENT(S);
-      return bound(BOT_SIZE, 4, 3 * C.trackedEntries * ID, S);
+      return bound(BOT_SIZE, 5, 3 * C.trackedEntries * ID, S);
     }
     case "list": {
       const items = args.map(sub);
@@ -325,8 +328,8 @@ export function checkFilterExpression(when) {
 
 /**
  * requirements v1 §7 deployer checks for `gateway` (the schema has already been applied):
- * unique rule names, expressions in the profile, the cost limit per event type, tracking declared
- * for the bot fields used, and the intents tracking needs.
+ * unique rule names, expressions in the profile, the cost limit per event type, tracking or watch
+ * declared for the bot fields used, and the intents tracking needs.
  */
 export function gatewayRulesChecks(gateway) {
   const errors = [];
@@ -343,8 +346,9 @@ export function gatewayRulesChecks(gateway) {
   if (errors.length === 0) errors.push(...costErrors(gateway.rules));
   if (uses.has("threads") && !gateway.tracking?.threads) errors.push("gateway rules use bot.threads but tracking.threads is not declared");
   if (uses.has("dm_channels") && !gateway.tracking?.dmChannels) errors.push("gateway rules use bot.dm_channels but tracking.dmChannels is not declared");
+  if (uses.has("watched_channels") && !gateway.watch) errors.push("gateway rules use bot.watched_channels but watch is not declared");
   for (const u of uses) {
-    if (!["user_id", "role_ids", "threads", "dm_channels"].includes(u)) errors.push(`gateway rules use unknown field bot.${u}`);
+    if (!["user_id", "role_ids", "threads", "dm_channels", "watched_channels"].includes(u)) errors.push(`gateway rules use unknown field bot.${u}`);
   }
   const intents = Number(gateway.intents);
   if (gateway.tracking?.threads && (intents & INTENT_GUILDS) === 0) errors.push("tracking.threads needs the GUILDS intent");
@@ -402,6 +406,7 @@ function botVariable(bot = {}) {
     role_ids: Array.isArray(bot.role_ids) ? bot.role_ids.map(String) : [],
     threads: bot.threads !== null && typeof bot.threads === "object" && !Array.isArray(bot.threads) ? bot.threads : {},
     dm_channels: Array.isArray(bot.dm_channels) ? bot.dm_channels.map(String) : [],
+    watched_channels: Array.isArray(bot.watched_channels) ? bot.watched_channels.map(String) : [],
   };
 }
 

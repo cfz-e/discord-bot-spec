@@ -1,6 +1,6 @@
 {
   "spec": "Gateway filter rules v1",
-  "note": "Fake ids only. Expected results are written by hand from the specification (scripts/gen-gateway-filter-vectors.mjs).",
+  "note": "Fake ids only. Expected results are written by hand from the specification (scripts/gen-gateway-filter-vectors.mjs). A rule set with its own bot is evaluated with that bot instead of the top-level one.",
   "bot": {
     "user_id": "100000000000000050",
     "role_ids": [
@@ -18,6 +18,9 @@
     },
     "dm_channels": [
       "100000000000000060"
+    ],
+    "watched_channels": [
+      "100000000000000011"
     ]
   },
   "rule_sets": [
@@ -1171,6 +1174,276 @@
           },
           "expected": null,
           "why": "the rule excludes the bot's own removal"
+        }
+      ]
+    },
+    {
+      "name": "watched",
+      "description": "Messages in the channels the bot set as watched (§4, §5)",
+      "rules": [
+        {
+          "name": "mention",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "has(d.guild_id) && ((has(d.mentions) && d.mentions.exists(m, m.id == bot.user_id)) || (has(d.mention_roles) && d.mention_roles.exists(r, r in bot.role_ids)))"
+        },
+        {
+          "name": "watched",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "has(d.guild_id) && d.channel_id in bot.watched_channels && !(has(d.author.bot) && d.author.bot)"
+        }
+      ],
+      "cases": [
+        {
+          "name": "watched_channel_message",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000011",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": "watched",
+          "why": "message in a watched channel"
+        },
+        {
+          "name": "mention_in_watched_channel",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000011",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [
+              {
+                "id": "100000000000000050",
+                "bot": true
+              }
+            ],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": "mention",
+          "why": "first matching rule wins: mention comes before watched"
+        },
+        {
+          "name": "other_bot_in_watched_channel",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000011",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000042",
+              "username": "other-bot",
+              "bot": true
+            },
+            "mentions": [],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": null,
+          "why": "the watched rule leaves out messages of other bots"
+        },
+        {
+          "name": "own_message_in_watched_channel",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000011",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000050",
+              "bot": true
+            },
+            "mentions": [],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": null,
+          "why": "pre-filter: the bot's own message"
+        },
+        {
+          "name": "unwatched_channel_message",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000010",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": null,
+          "why": "the channel is not in bot.watched_channels"
+        },
+        {
+          "name": "thread_under_watched_channel",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000022",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": null,
+          "why": "a thread under a watched channel is not watched: channel_id is the thread id (§5)"
+        },
+        {
+          "name": "watched_channel_dm_lookalike",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000011",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": null,
+          "why": "the rule needs guild_id"
+        }
+      ]
+    },
+    {
+      "name": "watched-empty",
+      "description": "The same rules for a bot whose list of watched channels is empty; this set's bot replaces the top-level bot",
+      "bot": {
+        "user_id": "100000000000000050",
+        "role_ids": [
+          "100000000000000070"
+        ],
+        "threads": {
+          "100000000000000020": {
+            "archived": false,
+            "parent_id": "100000000000000010"
+          },
+          "100000000000000021": {
+            "archived": true,
+            "parent_id": "100000000000000010"
+          }
+        },
+        "dm_channels": [
+          "100000000000000060"
+        ],
+        "watched_channels": []
+      },
+      "rules": [
+        {
+          "name": "mention",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "has(d.guild_id) && ((has(d.mentions) && d.mentions.exists(m, m.id == bot.user_id)) || (has(d.mention_roles) && d.mention_roles.exists(r, r in bot.role_ids)))"
+        },
+        {
+          "name": "watched",
+          "events": [
+            "MESSAGE_CREATE"
+          ],
+          "when": "has(d.guild_id) && d.channel_id in bot.watched_channels && !(has(d.author.bot) && d.author.bot)"
+        }
+      ],
+      "cases": [
+        {
+          "name": "empty_list",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000011",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": null,
+          "why": "bot.watched_channels is empty, so no channel is watched"
+        },
+        {
+          "name": "empty_list_mention",
+          "t": "MESSAGE_CREATE",
+          "d": {
+            "id": "100000000000000401",
+            "channel_id": "100000000000000011",
+            "guild_id": "100000000000000030",
+            "type": 0,
+            "content": "hello",
+            "author": {
+              "id": "100000000000000040",
+              "username": "test-user",
+              "bot": false
+            },
+            "mentions": [
+              {
+                "id": "100000000000000050",
+                "bot": true
+              }
+            ],
+            "mention_roles": [],
+            "timestamp": "2025-12-06T05:46:40.000000+00:00",
+            "edited_timestamp": null
+          },
+          "expected": "mention",
+          "why": "other rules are unaffected"
         }
       ]
     }

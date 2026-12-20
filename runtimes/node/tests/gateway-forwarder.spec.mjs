@@ -10,6 +10,7 @@ import { APP_ID, BOT_USER_ID, collectLogs, createFakeTimers, readVector, tempDir
 
 const filterVectors = readVector("gateway-filter");
 const TRACKING = { threads: { days: 30 }, dmChannels: { days: 30 } };
+const WATCH = { channels: { max: 1000 } };
 
 function memDb(t) {
   const db = openDatabase(":memory:");
@@ -33,16 +34,19 @@ function seed(tracker, bot) {
     ],
   });
   for (const ch of bot.dm_channels) tracker.apply("MESSAGE_CREATE", { id: "100000000000000900", channel_id: ch, author: { id: "100000000000000040" } });
+  // Watched channels are set by the bot, not derived from events (§5).
+  tracker.setWatched(bot.watched_channels);
 }
 
 test("tracked state built from events equals the vectors' bot variable", (t) => {
-  const tracker = createTracker({ db: memDb(t), tracking: TRACKING });
+  const tracker = createTracker({ db: memDb(t), tracking: TRACKING, watch: WATCH });
   seed(tracker, filterVectors.bot);
   const facts = tracker.facts({ guild_id: "100000000000000030" });
   assert.equal(facts.user_id, filterVectors.bot.user_id);
   assert.deepEqual(facts.role_ids, filterVectors.bot.role_ids);
   assert.deepEqual(facts.threads, filterVectors.bot.threads);
   assert.deepEqual(facts.dm_channels, filterVectors.bot.dm_channels);
+  assert.deepEqual(facts.watched_channels, filterVectors.bot.watched_channels);
   assert.deepEqual(tracker.facts({}).role_ids, []);
 });
 
@@ -50,8 +54,8 @@ test("every gateway filter vector gets its expected decision through the forward
   for (const set of filterVectors.rule_sets) {
     for (const c of set.cases) {
       const db = memDb(t);
-      const tracker = createTracker({ db, tracking: TRACKING });
-      seed(tracker, filterVectors.bot);
+      const tracker = createTracker({ db, tracking: TRACKING, watch: WATCH });
+      seed(tracker, set.bot ?? filterVectors.bot);
       const added = [];
       const outbox = { add: (id, body) => (added.push({ id, body }), true) };
       const fwd = createForwarder({ gateway: { rules: set.rules }, tracker, outbox, appId: APP_ID, log: createLogger({ write: () => {} }) });

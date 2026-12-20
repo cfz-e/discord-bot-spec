@@ -124,6 +124,11 @@
       "dmChannels": {
         "days": 30
       }
+    },
+    "watch": {
+      "channels": {
+        "max": 100
+      }
     }
   },
   "discord": {

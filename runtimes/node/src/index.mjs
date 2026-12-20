@@ -17,7 +17,7 @@ import { createLogger } from "./logger.mjs";
 import { loadBotPackage } from "./package-loader.mjs";
 import { createQueue } from "./queue.mjs";
 import { applyMigrations, createSqlExecutor, openDatabase, scanStatements } from "./sql.mjs";
-import { RuntimeError, defaultTimers, errorMessage } from "./util.mjs";
+import { RuntimeError, defaultTimers, errorMessage, isSnowflake } from "./util.mjs";
 
 export { RuntimeError, loadBotPackage, assembleConfig, validateConfig, generatedStore, createLogger };
 export { createSqlExecutor, applyMigrations, openDatabase, scanStatements, createQueue, createScheduler };
@@ -55,6 +55,24 @@ function testVectorPublicKeys() {
 }
 
 /** A cancellable wait (js-module v1 §4 sleep): rejects with signal.reason on abort. */
+/** js-module v1 §4.7: replaces the watched channels; resolves once they are stored. */
+function gatewayWatchPort(tracker, max) {
+  return async (channelIds) => {
+    if (!Array.isArray(channelIds)) throw new RangeError("setWatchedChannels expects an array of channel ids");
+    const ids = [];
+    const seen = new Set();
+    for (const id of channelIds) {
+      if (!isSnowflake(id)) throw new RangeError("every watched channel id must be a snowflake string");
+      if (!seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    }
+    if (ids.length > max) throw new RangeError(`at most ${max} watched channels (requirements.gateway.watch.channels.max)`);
+    tracker.setWatched(ids);
+  };
+}
+
 function sleepPort(timers) {
   return (ms, signal) =>
     new Promise((resolve, reject) => {
@@ -103,6 +121,7 @@ export function capabilityErrors(requirements, { hasToken, limits }) {
     for (const [kind, t] of Object.entries(g.tracking ?? {})) {
       if (t.days > limits.maxTrackingDays) errors.push(`gateway.tracking.${kind}.days ${t.days} is above this runtime's retention ${limits.maxTrackingDays}`);
     }
+    if (g.watch && g.watch.channels.max > limits.maxWatchedChannels) errors.push(`gateway.watch.channels.max ${g.watch.channels.max} is above this runtime's limit ${limits.maxWatchedChannels}`);
   }
   // requirements v1 §9: this runtime runs one bot and has no broker (service protocol v1), so there
   // is no other bot to call and nobody to call this one.
@@ -156,7 +175,7 @@ export async function startRuntime(options) {
     if (token) log.addSecret(token);
 
     // 2. Capabilities.
-    const limits = { maxJobPayloadBytes: 1024 * 1024, maxTrackingDays: 365 };
+    const limits = { maxJobPayloadBytes: 1024 * 1024, maxTrackingDays: 365, maxWatchedChannels: 1000 };
     const capErrors = capabilityErrors(requirements, { hasToken: Boolean(token), limits });
     if (capErrors.length > 0) throw new RuntimeError("cannot run this bot (requirements v1 §2)", capErrors);
 
@@ -238,6 +257,12 @@ export async function startRuntime(options) {
     };
     if (sql) ports.sql = sql;
     if (queue) ports.enqueue = (job, opts) => queue.enqueue(job, opts);
+    // Tracked state (gateway filter rules v1 §5) before createApp: the gateway port writes to it.
+    const tracker = requirements.gateway
+      ? createTracker({ db: runtimeDb, tracking: requirements.gateway.tracking ?? {}, watch: requirements.gateway.watch ?? null, now, maxEntries: o.maxTrackedEntries ?? DEFAULT_TRACKING_BOUND })
+      : null;
+    if (tracker) closers.push(() => tracker.flush());
+    if (requirements.gateway?.watch) ports.gateway = Object.freeze({ setWatchedChannels: gatewayWatchPort(tracker, requirements.gateway.watch.channels.max) });
     Object.freeze(ports);
 
     let mod;
@@ -298,7 +323,6 @@ export async function startRuntime(options) {
       log.info("listening", { host: address.address, port: address.port, publicUrl });
     }
 
-    let tracker = null;
     let outbox = null;
     let session = null;
     let forwarder = null;
@@ -329,8 +353,6 @@ export async function startRuntime(options) {
 
     if (requirements.gateway) {
       const g = requirements.gateway;
-      tracker = createTracker({ db: runtimeDb, tracking: g.tracking ?? {}, now, maxEntries: o.maxTrackedEntries ?? DEFAULT_TRACKING_BOUND });
-      closers.push(() => tracker.flush());
       // Delivered in-process: a private channel to the gateway-events route (requirements v1 §3).
       outbox = createOutbox({
         db: runtimeDb,
