@@ -151,7 +151,11 @@ export async function startRuntime(options) {
   const fetchImpl = o.fetch ?? globalThis.fetch;
   const log = createLogger({ write: o.logWrite, level: o.logLevel, now });
   const closers = [];
+  let queue = null;
   const closeAll = async () => {
+    // First of all: no new job while the other parts stop, which can take many seconds. The queue's
+    // own closer then waits for the jobs already running.
+    queue?.pause();
     while (closers.length > 0) {
       const fn = closers.pop();
       try {
@@ -170,6 +174,7 @@ export async function startRuntime(options) {
 
     // 1. Read and validate the package without executing it.
     const bot = loadBotPackage(o.packageDir);
+    const entryPath = bot.entryPath(o.entry);
     const { requirements, configSchema } = bot;
     const token = readToken({ botToken: o.botToken, botTokenFile: o.botTokenFile, env: o.env });
     if (token) log.addSecret(token);
@@ -244,7 +249,7 @@ export async function startRuntime(options) {
     const background = createBackground({ log, timers, graceMs: o.backgroundGraceMs });
     closers.push(() => background.drain());
     let app = null;
-    const queue = requirements.queue
+    queue = requirements.queue
       ? createQueue({ db: runtimeDb, queue: requirements.queue, handleJob: (job) => app.handleJob(job), log, now, timers, random, options: { concurrency: o.jobConcurrency ?? 4, maxQueued: o.maxQueuedJobs ?? 100_000 } })
       : null;
     const botFetch = o.botFetch ?? fetchImpl;
@@ -267,7 +272,7 @@ export async function startRuntime(options) {
 
     let mod;
     try {
-      mod = await import(pathToFileURL(bot.entryPath(o.entry)).href);
+      mod = await import(pathToFileURL(entryPath).href);
     } catch (err) {
       if (err instanceof RuntimeError) throw err;
       throw new RuntimeError(`cannot import the bot module: ${log.mask(errorMessage(err))}`);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { capabilityErrors, loadBotPackage, RuntimeError } from "../src/index.mjs";
@@ -83,4 +83,17 @@ test("capability check: gateway needs a bot token; limits are enforced", () => {
   assert.match(capabilityErrors(baseRequirements(), { hasToken: true, limits: { ...limits, maxTrackingDays: 7 } }).join(), /retention/);
   assert.match(capabilityErrors({ ...baseRequirements(), services: { calls: true } }, { hasToken: true, limits }).join(), /no service broker/);
   assert.match(capabilityErrors({ ...baseRequirements(), timers: { maxPending: 8 } }, { hasToken: true, limits }).join(), /timers/);
+});
+
+test("refuses a package whose main module is missing, before anything runs", (t) => {
+  const dir = writeBotPackage(tempDir(t));
+  rmSync(join(dir, "index.mjs"));
+  rejects(() => loadBotPackage(dir), /exports\["\."\]: index\.mjs is not in the package/);
+});
+
+test("refuses an exports[\".\"] that names no module for Node", (t) => {
+  const dir = writeBotPackage(tempDir(t), {
+    packageJson: { name: "x", type: "module", exports: { ".": { types: "./index.d.ts" }, "./requirements.json": "./dist/requirements.json", "./config.schema.json": "./dist/config.schema.json" } },
+  });
+  rejects(() => loadBotPackage(dir), /exports\["\."\]/);
 });

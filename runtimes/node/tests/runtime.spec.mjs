@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createPublicKey, verify } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { RuntimeError, startRuntime } from "../src/index.mjs";
@@ -137,4 +137,44 @@ test("a configuration file with a syntax error does not echo its content", async
 
 test("the public URL must be an origin", async (t) => {
   await assert.rejects(start(t, { extra: { publicUrl: "https://bot.example.test/sub" } }), /origin only/);
+});
+
+test("the generated key version does not garble the log: the install link stays usable", async (t) => {
+  const { logs } = await start(t, { extra: { gateway: false } });
+  const link = logs.parsed().find((l) => l.msg === "install link");
+  assert.equal(new URL(link.fields.url).searchParams.get("client_id"), APP_ID);
+});
+
+test("a missing module fails the check, before the data directory or a migration is touched", async (t) => {
+  const pkgDir = writeBotPackage(tempDir(t, "pkg"));
+  rmSync(join(pkgDir, "index.mjs"));
+  await assert.rejects(start(t, { pkgDir, extra: { check: true } }), /exports\["\."\]/);
+  await assert.rejects(start(t, { extra: { check: true, entry: "bundle" } }), /exports\["\.\/bundle"\]/);
+});
+
+test("during the shutdown the queue takes no new job while the other parts stop", async (t) => {
+  const jobs = [];
+  let endJob;
+  let endRequest;
+  const hooks = {
+    fetch: async (req, ports) => {
+      for (const id of ["a", "b"]) await ports.enqueue({ id, type: "t", payload: {} });
+      return new Promise((r) => (endRequest = () => r(new Response("ok"))));
+    },
+    handleJob: (job) => {
+      jobs.push(job.id);
+      if (jobs.length === 1) return new Promise((r) => (endJob = r));
+    },
+  };
+  const { handle } = await start(t, { hooks, extra: { gateway: false, jobConcurrency: 1 } });
+  const response = fetch(`${handle.url}/settings`);
+  while (!endJob || !endRequest) await flush();
+  const closed = handle.close(); // waits for the open request before it stops the queue
+  await flush();
+  endJob();
+  await flush(20);
+  endRequest();
+  await response;
+  await closed;
+  assert.deepEqual(jobs, ["a"]);
 });

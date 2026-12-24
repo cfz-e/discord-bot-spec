@@ -76,6 +76,7 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
   let started = false;
   let timer = null;
   let errors = 0; // consecutive runner errors
+  let pumpSoon = false;
   const inflight = new Set();
   let stopping = false; // stop() was called: retry unrecorded results soon
   let abandoned = false; // stop() is over: write nothing any more
@@ -157,8 +158,22 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
       log.error("job runner error", { jobId: row.job_id, error: errorMessage(err) });
     } finally {
       active -= 1;
-      if (started) safePump();
+      pumpAfterDelivery();
     }
+  }
+
+  /**
+   * Pumps in a later turn of the event loop. Pumping at once would chain deliveries in microtasks
+   * alone when a handler does no I/O, and a job that is due again at once (retryAfterSeconds 0)
+   * would then keep timers, HTTP and the Gateway from ever running.
+   */
+  function pumpAfterDelivery() {
+    if (!started || pumpSoon) return;
+    pumpSoon = true;
+    setImmediate(() => {
+      pumpSoon = false;
+      if (started) safePump();
+    });
   }
 
   /** Claims due jobs up to the concurrency limit; returns the deliveries started. */
@@ -260,6 +275,12 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
       }
       started = true;
       safePump();
+    },
+    /** Stops claiming jobs; running deliveries go on, and new jobs are stored for the next start. */
+    pause() {
+      started = false;
+      if (timer !== null) timers.clearTimeout(timer);
+      timer = null;
     },
     /** Claims every due job (up to concurrency) and waits for those deliveries. For tests. */
     async runDue() {
