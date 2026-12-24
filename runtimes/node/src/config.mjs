@@ -76,23 +76,27 @@ function setAt(obj, path, value) {
   Object.defineProperty(cur, path[path.length - 1], { value, enumerable: true, writable: true, configurable: true });
 }
 
-/** Every string inside the values at `path` (with "[]" / "*" wildcards), for masking. */
-function collectStrings(value, path, out) {
+/**
+ * Every string and number inside the values at `path` (with "[]" / "*" wildcards), for masking.
+ * `skip(at)` leaves out the value at the concrete path `at`.
+ */
+function collectStrings(value, path, out, skip, at = []) {
   if (path.length === 0) {
-    const walk = (v, depth) => {
+    const walk = (v, depth, here) => {
+      if (skip(here)) return;
       // Numbers too: a numeric secret must be masked as well (logger.addSecret).
       if (typeof v === "string" || typeof v === "number") out.push(v);
-      else if (depth < 32 && v !== null && typeof v === "object") for (const x of Object.values(v)) walk(x, depth + 1);
+      else if (depth < 32 && v !== null && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, depth + 1, [...here, k]);
     };
-    walk(value, 0);
+    walk(value, 0, at);
     return;
   }
   const [head, ...rest] = path;
   if (head === "[]") {
-    if (Array.isArray(value)) for (const v of value) collectStrings(v, rest, out);
+    if (Array.isArray(value)) for (const [i, v] of value.entries()) collectStrings(v, rest, out, skip, [...at, String(i)]);
   } else if (head === "*") {
-    if (isObject(value)) for (const v of Object.values(value)) collectStrings(v, rest, out);
-  } else if (isObject(value) && Object.hasOwn(value, head)) collectStrings(value[head], rest, out);
+    if (isObject(value)) for (const [k, v] of Object.entries(value)) collectStrings(v, rest, out, skip, [...at, k]);
+  } else if (isObject(value) && Object.hasOwn(value, head)) collectStrings(value[head], rest, out, skip, [...at, head]);
 }
 
 /** True if the instance path (Ajv "/a/0/b") lies inside a secret location. */
@@ -220,8 +224,12 @@ export function assembleConfig({ schema, operatorConfig = {}, env = {}, sources 
   if (errors.length > 0) throw new RuntimeError("configuration rejected", errors);
   if (changed && store) store.save(stored);
 
+  // The version of a versioned key ({ version, key }, §4) is a small counter, not a secret: masking
+  // it would replace every such digit in the log. Only the keys are registered.
+  const versionedKeys = ann.generate.filter((g) => g.kind === "versioned-key-32").map((g) => g.path);
+  const isKeyVersion = (at) => at.at(-1) === "version" && versionedKeys.some((p) => at.length === p.length + 2 && p.every((k, i) => k === at[i]));
   const secretValues = [];
-  for (const { path } of ann.secrets) collectStrings(config, path, secretValues);
+  for (const { path } of ann.secrets) collectStrings(config, path, secretValues, isKeyVersion);
   return { config, secretValues, generatedNow, annotations: ann };
 }
 

@@ -176,6 +176,41 @@ test("the runner delivers on its own once started", async (t) => {
   await queue.stop();
 });
 
+test("a job that asks for redelivery after 0 seconds does not keep the event loop from running", async (t) => {
+  let turns = 0;
+  let running = true;
+  const turn = () => {
+    turns++;
+    if (running) setImmediate(turn);
+  };
+  // Without I/O in the handler; it gives up after 200 deliveries so that a broken runner ends too.
+  const { queue, calls } = setup(t, { handleJob: async (_job, n) => (n < 200 ? Promise.reject({ retryAfterSeconds: 0 }) : undefined) });
+  setImmediate(turn);
+  queue.start();
+  await queue.enqueue(job());
+  while (queue.list().length > 0) await flush(1);
+  running = false;
+  await queue.stop();
+  assert.equal(calls.length, 200);
+  assert.ok(turns >= 199, `the event loop turned ${turns} times during 200 deliveries`);
+});
+
+test("pause stops claiming; running deliveries go on and new jobs are still stored", async (t) => {
+  const release = [];
+  const { queue, clock, calls } = setup(t, { options: { concurrency: 1 }, handleJob: () => new Promise((r) => release.push(r)) });
+  queue.start();
+  await queue.enqueue(job("a"));
+  await queue.enqueue(job("b"));
+  await flush();
+  queue.pause();
+  release[0]();
+  await queue.enqueue(job("c"));
+  await clock.advance(120_000);
+  assert.deepEqual(calls.map((c) => c.job.id), ["a"]);
+  assert.deepEqual(queue.list().map((r) => r.job_id), ["b", "c"]);
+  await queue.stop();
+});
+
 test("one pump fills every free slot, and no more than the concurrency limit", async (t) => {
   const { queue, calls } = setup(t, { options: { concurrency: 4 } });
   for (let i = 1; i <= 5; i++) await queue.enqueue(job(`j${i}`));

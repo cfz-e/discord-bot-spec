@@ -147,3 +147,16 @@ test("a generated store whose mode is wider than 0600 is refused on POSIX; numer
   const { secretValues } = assembleConfig({ schema, operatorConfig: { pin: 4242 }, sources: {} });
   assert.deepEqual(secretValues, [4242]);
 });
+
+test("the version of a versioned key is not a secret; its key is, and so is any other number at a secret location", () => {
+  const { config, secretValues } = assembleConfig({ schema: baseSchema(), operatorConfig: {}, sources });
+  assert.equal(config.masterKeys[0].version, 1);
+  assert.ok(secretValues.includes(config.masterKeys[0].key));
+  assert.equal(secretValues.includes(1), false);
+
+  // Also for rotated keys the operator supplied, and under a secret object that holds other numbers.
+  const schema = { type: "object", properties: { vault: { type: "object", "x-secret": true, properties: { pin: { type: "integer" }, keys: { type: "array", "x-secret": true, "x-generate": "versioned-key-32" } } } } };
+  const keys = [{ version: 2, key: "key-two" }, { version: 1, key: "key-one" }];
+  const nested = assembleConfig({ schema, operatorConfig: { vault: { pin: 4242, keys } } });
+  assert.deepEqual([...new Set(nested.secretValues)].sort(), [4242, "key-one", "key-two"].sort());
+});

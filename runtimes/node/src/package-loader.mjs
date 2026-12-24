@@ -5,7 +5,8 @@
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { MAX_REQUIREMENTS_BYTES, migrationFileErrors, migrationSha256, packageLayout, validateManifest } from "../../../tools/index.mjs";
-import { RuntimeError, isObject, sha256hex } from "./util.mjs";
+import { modulePath } from "../../../tools/package.mjs";
+import { RuntimeError, sha256hex } from "./util.mjs";
 
 /** Absolute path of a package-relative file, or null if it would leave the package root. */
 function insideRoot(root, rel) {
@@ -34,19 +35,6 @@ function packageReader(root) {
       return undefined;
     }
   };
-}
-
-/** Resolves an `exports["."]` value (string or conditions object) for Node's ESM loader. */
-function resolveExportTarget(value, depth = 0) {
-  if (typeof value === "string") return value;
-  if (!isObject(value) || depth > 8) return null;
-  for (const condition of ["node", "import", "default"]) {
-    if (condition in value) {
-      const r = resolveExportTarget(value[condition], depth + 1);
-      if (r) return r;
-    }
-  }
-  return null;
 }
 
 /**
@@ -96,6 +84,10 @@ export function loadBotPackage(dir) {
   // requirements v1 §2 obligation 1 / config-schema v1 §2, §7: schemas and deployer checks.
   errors.push(...validateManifest(req.value, schema.value));
   if (errors.length === 0) errors.push(...migrationFileErrors(read, req.value));
+  // The module to import: a package without it would otherwise fail only after its migrations ran.
+  const mainPath = modulePath(pkg);
+  if (mainPath.error) errors.push(mainPath.error);
+  else if (read(mainPath.path) === undefined) errors.push(`exports["."]: ${mainPath.path} is not in the package`);
   if (layout.bundlePath && read(layout.bundlePath) === undefined) errors.push(`exports["./bundle"]: ${layout.bundlePath} is not in the package`);
   if (errors.length > 0) throw new RuntimeError("bot package rejected", errors);
 
@@ -112,11 +104,7 @@ export function loadBotPackage(dir) {
     if (which === "bundle") {
       if (!layout.bundlePath) throw new RuntimeError('the package has no exports["./bundle"] entry (js-module v1 §2)');
       rel = layout.bundlePath;
-    } else {
-      const target = resolveExportTarget(pkg.exports["."]);
-      if (!target || !target.startsWith("./")) throw new RuntimeError('cannot resolve exports["."] to a file for the "node"/"import"/"default" condition (js-module v1 §2)');
-      rel = target.slice(2);
-    }
+    } else rel = mainPath.path;
     const abs = insideRoot(root, rel);
     if (!abs) throw new RuntimeError(`bot module ${rel} is missing or outside the package`);
     return abs;
