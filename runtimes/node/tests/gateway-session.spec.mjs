@@ -278,3 +278,110 @@ test("no HELLO within 30 s of opening: the socket is closed and the session reco
   assert.equal(WS.instances.length, 2);
   session.stop();
 });
+
+/** Refuses the sockets opened from now on to `origin`, as an unreachable host does; call it after each step. */
+function refuseConnections(WS, origin) {
+  let seen = WS.instances.length;
+  return () => {
+    for (; seen < WS.instances.length; seen++) if (WS.instances[seen].url.startsWith(origin)) WS.instances[seen].serverClose(1006);
+  };
+}
+
+/** Advances in small steps, refusing the connections opened meanwhile. */
+async function advanceRefusing(clock, refuse, ms, until = () => false) {
+  for (let t = 0; t < ms && !until(); t += 500) {
+    await clock.advance(500);
+    if (!until()) refuse();
+  }
+}
+
+test("an unreachable resume host is given up after 3 attempts: a new session through /gateway/bot", async () => {
+  const { clock, WS, fetch, session, logs } = setup();
+  session.start();
+  await flush();
+  hello(WS.last);
+  ready(WS.last, 3);
+  const refuse = refuseConnections(WS, "wss://resume.example.test");
+  WS.last.serverClose(1006);
+  await advanceRefusing(clock, refuse, 120_000, () => WS.last.url.startsWith("wss://gateway.example.test") && WS.instances.length > 1);
+  assert.deepEqual(
+    WS.instances.map((ws) => new URL(ws.url).host),
+    ["gateway.example.test", "resume.example.test", "resume.example.test", "resume.example.test", "gateway.example.test"],
+  );
+  assert.equal(fetch.calls.filter((c) => c.url.endsWith("/gateway/bot")).length, 2);
+  hello(WS.last);
+  assert.equal(WS.last.sent[0].op, 2);
+  ready(WS.last, 1);
+  assert.equal(session.status.state, "ready");
+  assert.match(logs.text(), /cannot be resumed/);
+  session.stop();
+});
+
+test("a short network failure still resumes, and a successful resume resets the count", async () => {
+  const { clock, WS, session } = setup();
+  session.start();
+  await flush();
+  hello(WS.last);
+  ready(WS.last, 3);
+  for (let round = 0; round < 3; round++) {
+    const from = WS.instances.length;
+    WS.last.serverClose(1006);
+    const refuse = refuseConnections(WS, "wss://");
+    await advanceRefusing(clock, refuse, 60_000, () => WS.instances.length === from + 2); // one refused, one that works
+    assert.ok(WS.last.url.startsWith("wss://resume.example.test"));
+    hello(WS.last);
+    assert.equal(WS.last.sent[0].op, 6, `round ${round}`);
+    WS.last.serverSend({ op: 0, s: 4 + round, t: "RESUMED", d: {} });
+  }
+  assert.equal(session.status.identifies, 1);
+  session.stop();
+});
+
+test("a long outage of the whole network keeps the session: it resumes once the network is back", async () => {
+  const clock = createFakeTimers();
+  const WS = fakeWebSocketClass();
+  const online = fakeDiscordFetch();
+  let down = false;
+  const fetch = async (...args) => {
+    if (down) throw new TypeError("fetch failed");
+    return online(...args);
+  };
+  const session = createGatewaySession({ token: TOKEN, intents: 1, fetch, WebSocket: WS, log: createLogger({ write: () => {} }), timers: clock.timers, now: clock.now, random: () => 0.5, onDispatch: () => {} });
+  session.start();
+  await flush();
+  hello(WS.last);
+  ready(WS.last, 3);
+  down = true;
+  const refuse = refuseConnections(WS, "wss://");
+  WS.last.serverClose(1006);
+  await advanceRefusing(clock, refuse, 600_000);
+  assert.ok(WS.instances.length > 4, "it kept trying");
+  assert.equal(session.session.sessionId, "sess-1");
+  down = false;
+  const from = WS.instances.length;
+  await advanceRefusing(clock, () => {}, 120_000, () => WS.instances.length > from);
+  assert.ok(WS.last.url.startsWith("wss://resume.example.test"));
+  hello(WS.last);
+  assert.deepEqual(WS.last.sent[0], { op: 6, d: { token: TOKEN, session_id: "sess-1", seq: 3 } });
+  session.stop();
+});
+
+test("with no identify left, an unreachable resume host does not cost the session", async () => {
+  const limit = { remaining: 1000 };
+  const clock = createFakeTimers();
+  const WS = fakeWebSocketClass();
+  const fetch = (...args) => fakeDiscordFetch(limit)(...args);
+  const session = createGatewaySession({ token: TOKEN, intents: 1, fetch, WebSocket: WS, log: createLogger({ write: () => {} }), timers: clock.timers, now: clock.now, random: () => 0.5, onDispatch: () => {} });
+  session.start();
+  await flush();
+  hello(WS.last);
+  ready(WS.last, 3);
+  limit.remaining = 0;
+  const refuse = refuseConnections(WS, "wss://");
+  WS.last.serverClose(1006);
+  await advanceRefusing(clock, refuse, 300_000);
+  assert.equal(session.session.sessionId, "sess-1");
+  assert.ok(WS.instances.slice(1).every((ws) => ws.url.startsWith("wss://resume.example.test")));
+  assert.equal(session.status.identifies, 1);
+  session.stop();
+});
