@@ -277,3 +277,61 @@ test("a failing acknowledgement does not escape as an unhandled rejection", asyn
   await flush(20);
   assert.deepEqual(unhandled, []);
 });
+
+const failWrites = (db, event, table) => db.exec(`CREATE TRIGGER fail_${event} BEFORE ${event} ON ${table} BEGIN SELECT RAISE(FAIL, 'database or disk is full'); END;`);
+const allowWrites = (db, event) => db.exec(`DROP TRIGGER fail_${event}`);
+
+test("a result that could not be recorded is written once the database works again, without a second run", async (t) => {
+  const { db, queue, clock, calls, logs } = setup(t);
+  queue.start();
+  failWrites(db, "DELETE", "jobs");
+  await queue.enqueue(job("a"));
+  await flush();
+  assert.equal(calls.length, 1);
+  await clock.advance(10_000);
+  assert.notEqual(queue.list()[0].lease, null, "still held: it must not run again");
+  assert.match(logs.text(), /job runner error/);
+  allowWrites(db, "DELETE");
+  await clock.advance(60_000);
+  assert.equal(queue.list().length, 0);
+  assert.equal(calls.length, 1);
+  assert.equal(queue.active, 0);
+  await queue.stop(0);
+});
+
+test("a failed delivery whose retry could not be recorded is delivered again without a restart", async (t) => {
+  const { db, queue, clock, calls } = setup(t, { handleJob: async (_job, n) => (n === 1 ? Promise.reject(new Error("boom")) : undefined) });
+  queue.start();
+  await queue.enqueue(job("a"), { delaySeconds: 1 });
+  // The claim is an UPDATE too, so only the one that ends the lease fails.
+  db.exec("CREATE TRIGGER fail_retry BEFORE UPDATE ON jobs WHEN NEW.lease IS NULL BEGIN SELECT RAISE(FAIL, 'database is locked'); END;");
+  await clock.advance(3_000);
+  assert.equal(calls.length, 1);
+  db.exec("DROP TRIGGER fail_retry");
+  await clock.advance(60_000);
+  assert.equal(calls.length, 2);
+  assert.equal(queue.list().length, 0);
+  await queue.stop(0);
+});
+
+test("stop tries an unrecorded result at once, and does not write after its grace period", async (t) => {
+  const { db, queue, clock, calls } = setup(t);
+  queue.start();
+  failWrites(db, "DELETE", "jobs");
+  await queue.enqueue(job("a"));
+  await clock.advance(20_000); // the next try is several seconds away
+  allowWrites(db, "DELETE");
+  await queue.stop(1_000);
+  assert.equal(queue.list().length, 0);
+  assert.equal(calls.length, 1);
+
+  queue.start();
+  failWrites(db, "DELETE", "jobs");
+  await queue.enqueue(job("b"));
+  await flush();
+  await queue.stop(20);
+  allowWrites(db, "DELETE");
+  await clock.advance(120_000);
+  assert.equal(queue.list().length, 1, "left for the next start, which counts it as a failed delivery");
+  assert.equal(queue.active, 0);
+});

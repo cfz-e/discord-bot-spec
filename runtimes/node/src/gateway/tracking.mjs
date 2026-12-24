@@ -10,9 +10,12 @@
 //   one bot's state is never visible to another bot's rules).
 // - Watched channels are set by the bot, never derived from events, and neither expire nor are
 //   evicted; `setWatched` replaces the whole list in one transaction.
+// - Memory is updated first. When a write to SQLite fails, the state is marked unsaved and written
+//   again as a whole, in one transaction, with exponential backoff (1 s up to 60 s); events and rules
+//   go on with the state in memory. `setWatched` alone fails instead: the bot must know it is stored.
 // - Only snowflake ids are stored, so no key can collide with an object built-in.
 import { FILTER_COST } from "../../../../tools/gateway-filter.mjs";
-import { isSnowflake } from "../util.mjs";
+import { defaultTimers, errorMessage, isSnowflake } from "../util.mjs";
 
 const DAY_MS = 24 * 3600_000;
 export const MIN_TRACKING_BOUND = 1000;
@@ -21,6 +24,7 @@ export const MIN_TRACKING_BOUND = 1000;
 export const DEFAULT_TRACKING_BOUND = FILTER_COST.trackedEntries;
 // Refreshing an entry writes to SQLite at most this often (memory is always current).
 const REFRESH_WRITE_MS = 60_000;
+const SAVE_BACKOFF_MS = Object.freeze({ base: 1_000, max: 60_000 });
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS tracked_threads (thread_id TEXT PRIMARY KEY, archived INTEGER NOT NULL, parent_id TEXT NOT NULL, last_seen INTEGER NOT NULL);
@@ -29,7 +33,7 @@ CREATE TABLE IF NOT EXISTS managed_roles (guild_id TEXT NOT NULL, role_id TEXT N
 CREATE TABLE IF NOT EXISTS watched_channels (channel_id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS runtime_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`;
 
-export function createTracker({ db, tracking = {}, watch = null, now = () => Date.now(), maxEntries = DEFAULT_TRACKING_BOUND }) {
+export function createTracker({ db, tracking = {}, watch = null, log = null, now = () => Date.now(), timers = defaultTimers, maxEntries = DEFAULT_TRACKING_BOUND }) {
   if (maxEntries < MIN_TRACKING_BOUND) throw new Error(`the tracking bound must be at least ${MIN_TRACKING_BOUND} (gateway filter rules v1 §5)`);
   db.exec(TABLES);
   const threadsOn = Boolean(tracking.threads);
@@ -58,6 +62,79 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
   let userId = q.getState.get("user_id")?.value ?? "";
   let threadsView = null;
   let dmView = null;
+  let unsaved = false; // a write failed: SQLite is behind memory until saveAll() succeeds
+  let cleared = false; // the unsaved changes include clearAll()
+  let saveErrors = 0;
+  let saveTimer = null;
+
+  /** Runs one write for a change already made in memory; a failure is retried by saveAll(). */
+  function persist(write) {
+    if (unsaved) return; // saveAll() will include it
+    try {
+      write();
+    } catch (err) {
+      unsaved = true;
+      saveFailed(err);
+    }
+  }
+
+  function saveFailed(err) {
+    saveErrors += 1;
+    const wait = Math.min(SAVE_BACKOFF_MS.base * 2 ** Math.min(saveErrors - 1, 16), SAVE_BACKOFF_MS.max);
+    log?.error("tracked state could not be stored, retrying later", { error: errorMessage(err), consecutiveErrors: saveErrors, inSeconds: wait / 1000 });
+    saveTimer = timers.setTimeout(() => {
+      saveTimer = null;
+      try {
+        saveAll();
+      } catch (e) {
+        saveFailed(e);
+      }
+    }, wait);
+  }
+
+  function transaction(fn) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      fn();
+      db.exec("COMMIT");
+    } catch (err) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        // already rolled back by SQLite (for example SQLITE_FULL)
+      }
+      throw err;
+    }
+  }
+
+  function writeWatched(ids) {
+    db.exec("DELETE FROM watched_channels");
+    const ins = db.prepare("INSERT INTO watched_channels (channel_id) VALUES (?)");
+    for (const id of ids) ins.run(id);
+  }
+
+  /** Writes the whole state in memory (with `ids` as the watched channels). Throws when it fails. */
+  function saveAll(ids = watched) {
+    transaction(() => {
+      // A kind this release does not declare is not in memory: its rows stay unless the bot changed.
+      if (threadsOn || cleared) db.exec("DELETE FROM tracked_threads");
+      if (dmOn || cleared) db.exec("DELETE FROM tracked_dm_channels");
+      db.exec("DELETE FROM managed_roles");
+      for (const [id, e] of threads) q.upThread.run(id, e.archived ? 1 : 0, e.parent_id, e.last_seen);
+      for (const [id, e] of dms) q.upDm.run(id, e.last_seen);
+      for (const [guildId, set] of roles) for (const r of set) q.addRole.run(guildId, r);
+      if (watchMax > 0 || cleared) writeWatched(ids);
+      if (userId) q.setState.run("user_id", userId);
+    });
+    for (const map of [threads, dms]) for (const e of map.values()) e.written = e.last_seen;
+    watched = ids;
+    unsaved = false;
+    cleared = false;
+    saveErrors = 0;
+    if (saveTimer !== null) timers.clearTimeout(saveTimer);
+    saveTimer = null;
+    log?.info("tracked state stored again");
+  }
 
   function load() {
     threads.clear();
@@ -80,21 +157,24 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
   }
 
   function clearAll() {
-    db.exec("DELETE FROM tracked_threads; DELETE FROM tracked_dm_channels; DELETE FROM managed_roles; DELETE FROM watched_channels;");
-    load();
+    threads.clear();
+    dms.clear();
+    roles.clear();
+    watched = [];
+    threadsView = null;
+    dmView = null;
+    cleared = true;
+    persist(() => {
+      db.exec("DELETE FROM tracked_threads; DELETE FROM tracked_dm_channels; DELETE FROM managed_roles; DELETE FROM watched_channels;");
+      cleared = false;
+    });
   }
 
   function replaceWatched(ids) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.exec("DELETE FROM watched_channels");
-      const ins = db.prepare("INSERT INTO watched_channels (channel_id) VALUES (?)");
-      for (const id of ids) ins.run(id);
-      db.exec("COMMIT");
-    } catch (err) {
-      db.exec("ROLLBACK");
-      throw err;
-    }
+    // With other changes unsaved, all of it is stored together: what a later saveAll() writes, or a
+    // restart finds, must never be older than a list the bot was told is stored.
+    if (unsaved) return void saveAll(ids);
+    transaction(() => writeWatched(ids));
     watched = ids;
   }
 
@@ -102,7 +182,7 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
     while (map.size > maxEntries) {
       const oldest = map.keys().next().value;
       map.delete(oldest);
-      del.run(oldest);
+      persist(() => del.run(oldest));
     }
   }
 
@@ -112,9 +192,9 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
     const entry = { archived: ch.thread_metadata?.archived === true, parent_id: typeof ch.parent_id === "string" ? ch.parent_id : "", last_seen: t, written: t };
     threads.delete(ch.id);
     threads.set(ch.id, entry);
-    q.upThread.run(ch.id, entry.archived ? 1 : 0, entry.parent_id, t);
-    evict(threads, q.delThread);
     threadsView = null;
+    persist(() => q.upThread.run(ch.id, entry.archived ? 1 : 0, entry.parent_id, t));
+    evict(threads, q.delThread);
   }
 
   function touch(map, id, write) {
@@ -126,7 +206,7 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
     map.set(id, e);
     if (t - e.written >= REFRESH_WRITE_MS) {
       e.written = t;
-      write(id, e, t);
+      persist(() => write(id, e, t));
     }
   }
 
@@ -145,7 +225,7 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
       if (id === userId) return;
       if (userId) clearAll();
       userId = id;
-      q.setState.run("user_id", id);
+      persist(() => q.setState.run("user_id", id));
     },
     /** The `bot` variable for an event (gateway filter rules v1 §4). */
     facts(d) {
@@ -182,9 +262,9 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
             else {
               const ts = now();
               dms.set(d.channel_id, { last_seen: ts, written: ts });
-              q.upDm.run(d.channel_id, ts);
-              evict(dms, q.delDm);
               dmView = null;
+              persist(() => q.upDm.run(d.channel_id, ts));
+              evict(dms, q.delDm);
             }
           }
           break;
@@ -197,39 +277,41 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
           break;
         case "THREAD_DELETE":
           if (threads.delete(d.id)) {
-            q.delThread.run(d.id);
             threadsView = null;
+            persist(() => q.delThread.run(d.id));
           }
           break;
         case "GUILD_CREATE":
           if (Array.isArray(d.threads)) for (const ch of d.threads) putThread(ch);
           if (isSnowflake(d.id) && Array.isArray(d.roles)) {
             const set = new Set(d.roles.filter(managedRole).map((r) => r.id));
-            q.delGuildRoles.run(d.id);
-            for (const r of set) q.addRole.run(d.id, r);
             if (set.size > 0) roles.set(d.id, set);
             else roles.delete(d.id);
+            persist(() => {
+              q.delGuildRoles.run(d.id);
+              for (const r of set) q.addRole.run(d.id, r);
+            });
           }
           break;
         case "GUILD_DELETE":
           // Left or removed from the guild (unavailable = outage, keep the state).
           if (isSnowflake(d.id) && d.unavailable !== true) {
-            q.delGuildRoles.run(d.id);
             roles.delete(d.id);
+            persist(() => q.delGuildRoles.run(d.id));
           }
           break;
         case "GUILD_ROLE_CREATE":
         case "GUILD_ROLE_UPDATE":
           if (isSnowflake(d.guild_id) && d.role && isSnowflake(d.role.id)) {
             if (managedRole(d.role)) {
-              q.addRole.run(d.guild_id, d.role.id);
               if (!roles.has(d.guild_id)) roles.set(d.guild_id, new Set());
               roles.get(d.guild_id).add(d.role.id);
-            } else if (roles.get(d.guild_id)?.delete(d.role.id)) q.delRole.run(d.guild_id, d.role.id);
+              persist(() => q.addRole.run(d.guild_id, d.role.id));
+            } else if (roles.get(d.guild_id)?.delete(d.role.id)) persist(() => q.delRole.run(d.guild_id, d.role.id));
           }
           break;
         case "GUILD_ROLE_DELETE":
-          if (isSnowflake(d.guild_id) && roles.get(d.guild_id)?.delete(d.role_id)) q.delRole.run(d.guild_id, d.role_id);
+          if (isSnowflake(d.guild_id) && roles.get(d.guild_id)?.delete(d.role_id)) persist(() => q.delRole.run(d.guild_id, d.role_id));
           break;
         default:
       }
@@ -244,7 +326,7 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
         for (const [id, e] of map) {
           if (e.last_seen >= cutoff) break; // Map order is by last_seen
           map.delete(id);
-          del.run(id);
+          persist(() => del.run(id));
           removed++;
         }
       };
@@ -256,8 +338,11 @@ export function createTracker({ db, tracking = {}, watch = null, now = () => Dat
       }
       return removed;
     },
-    /** Writes the in-memory last_seen times (called on shutdown). */
+    /** Writes what SQLite does not have yet, last_seen times included (called on shutdown). */
     flush() {
+      if (saveTimer !== null) timers.clearTimeout(saveTimer);
+      saveTimer = null;
+      if (unsaved) return void saveAll();
       for (const [id, e] of threads) if (e.written !== e.last_seen) q.upThread.run(id, e.archived ? 1 : 0, e.parent_id, e.last_seen);
       for (const [id, e] of dms) if (e.written !== e.last_seen) q.upDm.run(id, e.last_seen);
     },
