@@ -259,7 +259,7 @@ export async function startRuntime(options) {
     if (queue) ports.enqueue = (job, opts) => queue.enqueue(job, opts);
     // Tracked state (gateway filter rules v1 §5) before createApp: the gateway port writes to it.
     const tracker = requirements.gateway
-      ? createTracker({ db: runtimeDb, tracking: requirements.gateway.tracking ?? {}, watch: requirements.gateway.watch ?? null, now, maxEntries: o.maxTrackedEntries ?? DEFAULT_TRACKING_BOUND })
+      ? createTracker({ db: runtimeDb, tracking: requirements.gateway.tracking ?? {}, watch: requirements.gateway.watch ?? null, log, now, timers, maxEntries: o.maxTrackedEntries ?? DEFAULT_TRACKING_BOUND })
       : null;
     if (tracker) closers.push(() => tracker.flush());
     if (requirements.gateway?.watch) ports.gateway = Object.freeze({ setWatchedChannels: gatewayWatchPort(tracker, requirements.gateway.watch.channels.max) });
@@ -365,7 +365,8 @@ export async function startRuntime(options) {
       });
       outbox.start();
       closers.push(() => outbox.stop());
-      forwarder = createForwarder({ gateway: g, tracker, outbox, appId: application.id, log, now, onFatal: fatal });
+      forwarder = createForwarder({ gateway: g, tracker, outbox, appId: application.id, log, now, timers, maxHeldEvents: o.maxOutboxEvents ?? 10_000, onFatal: fatal });
+      closers.push(() => forwarder.stop());
       const prune = timers.setInterval(() => tracker.prune(), 3600_000);
       tracker.prune();
       closers.push(() => timers.clearInterval(prune));

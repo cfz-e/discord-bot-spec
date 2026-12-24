@@ -12,6 +12,9 @@
 // - An error of the runner itself (for example the database failing while claiming or re-arming)
 //   is logged and retried on a timer with exponential backoff (1 s up to 60 s); it never escapes a
 //   timer callback or a promise nobody awaits.
+// - A result that cannot be recorded (acknowledge, retry, discard) is kept in memory with its lease
+//   and slot, and written again with the same backoff: the job neither runs twice nor gets stuck.
+//   Only one still unrecorded when the runner stops counts as a failed delivery at the next start.
 import { MAX_TIMER_MS, defaultTimers, errorMessage, utf8Length, withTimeout } from "./util.mjs";
 
 const TABLES = `
@@ -74,6 +77,35 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
   let timer = null;
   let errors = 0; // consecutive runner errors
   const inflight = new Set();
+  let stopping = false; // stop() was called: retry unrecorded results soon
+  let abandoned = false; // stop() is over: write nothing any more
+  const waiting = new Set(); // wakes the deliveries waiting to record their result again
+
+  const errorWaitMs = (n) => Math.min(opts.errorBackoffBaseMs * 2 ** Math.min(n - 1, 16), opts.errorBackoffMaxMs);
+
+  /** Runs `write` until it succeeds; returns its result, or null when the runner stopped first. */
+  async function record(row, write) {
+    for (let n = 1; !abandoned; n++) {
+      try {
+        return write();
+      } catch (err) {
+        const wait = stopping ? opts.errorBackoffBaseMs : errorWaitMs(n);
+        log.error("job runner error, the result will be recorded later", { jobId: row.job_id, error: errorMessage(err), consecutiveErrors: n, inSeconds: wait / 1000 });
+        if (abandoned) break;
+        await new Promise((resolve) => {
+          const wake = () => {
+            timers.clearTimeout(id);
+            waiting.delete(wake);
+            resolve();
+          };
+          const id = timers.setTimeout(wake, wait);
+          waiting.add(wake);
+        });
+      }
+    }
+    log.warn("the result of a job could not be recorded; it counts as a failed delivery at the next start", { jobId: row.job_id, type: row.type });
+    return null;
+  }
 
   const backoffMs = (failures) => {
     const base = Math.min(opts.backoffBaseMs * 2 ** Math.max(0, failures - 1), opts.backoffMaxMs);
@@ -92,14 +124,15 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
     try {
       const outcome = await withTimeout(Promise.resolve().then(() => handleJob(job)), timers, jobTimeoutMs);
       if (!outcome.timedOut && !outcome.rejected) {
-        q.ack.run(row.seq, lease);
+        await record(row, () => q.ack.run(row.seq, lease));
         return;
       }
       const ras = outcome.rejected ? retryAfterSecondsOf(outcome.error) : null;
       if (ras !== null) {
         // Delayed redelivery: not an attempt (js-module v1 §3.2).
         const wait = Math.ceil(Math.min(ras, req.maxDelaySeconds) * 1000);
-        q.retry.run(now() + wait, row.failures, row.seq, lease);
+        const runAt = now() + wait;
+        await record(row, () => q.retry.run(runAt, row.failures, row.seq, lease));
         log.debug("job redelivery requested", { jobId: row.job_id, type: row.type, afterSeconds: wait / 1000 });
         return;
       }
@@ -112,14 +145,15 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
       });
       if (failures >= maxAttempts) {
         // The row may already be gone (another delivery acknowledged it); only drop our lease.
-        const r = q.ack.run(row.seq, lease);
-        if (r.changes > 0) log.warn("job discarded after failed deliveries", { jobId: row.job_id, type: row.type, attempts: failures });
+        const r = await record(row, () => q.ack.run(row.seq, lease));
+        if (r !== null && r.changes > 0) log.warn("job discarded after failed deliveries", { jobId: row.job_id, type: row.type, attempts: failures });
       } else {
-        q.retry.run(now() + backoffMs(failures), failures, row.seq, lease);
+        const runAt = now() + backoffMs(failures);
+        await record(row, () => q.retry.run(runAt, failures, row.seq, lease));
       }
     } catch (err) {
-      // Only a runtime fault gets here (for example the database closed during shutdown); the
-      // lease stays and the job counts as a failed delivery at the next start.
+      // Only a runtime fault other than a failed write (see record()) gets here; the lease stays
+      // and the job counts as a failed delivery at the next start.
       log.error("job runner error", { jobId: row.job_id, error: errorMessage(err) });
     } finally {
       active -= 1;
@@ -153,7 +187,7 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
       return pump();
     } catch (err) {
       errors += 1;
-      const wait = Math.min(opts.errorBackoffBaseMs * 2 ** Math.min(errors - 1, 16), opts.errorBackoffMaxMs);
+      const wait = errorWaitMs(errors);
       log.error("job queue error, retrying later", { error: errorMessage(err), consecutiveErrors: errors, inSeconds: wait / 1000 });
       if (started) {
         if (timer !== null) timers.clearTimeout(timer);
@@ -217,6 +251,8 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
     },
     /** Starts the runner. Jobs leased when the process stopped count as failed deliveries (host abort). */
     start() {
+      stopping = false;
+      abandoned = false;
       for (const row of q.leased.all()) {
         const failures = row.failures + 1;
         if (failures >= maxAttempts) giveUp(row, failures);
@@ -229,12 +265,16 @@ export function createQueue({ db, queue: req, handleJob, log, now = () => Date.n
     async runDue() {
       await Promise.all(safePump());
     },
-    /** Stops claiming jobs and waits up to `graceMs` for running deliveries. */
+    /** Stops claiming jobs and waits up to `graceMs` for running deliveries and unrecorded results. */
     async stop(graceMs = 10_000) {
       started = false;
       if (timer !== null) timers.clearTimeout(timer);
       timer = null;
+      stopping = true;
+      for (const wake of [...waiting]) wake();
       if (inflight.size > 0) await withTimeout(Promise.allSettled([...inflight]), defaultTimers, graceMs);
+      abandoned = true;
+      for (const wake of [...waiting]) wake();
     },
     list: () => q.list.all(),
     get active() {
