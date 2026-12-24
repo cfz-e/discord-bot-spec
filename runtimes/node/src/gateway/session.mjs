@@ -15,6 +15,10 @@
 //   else identify anew after 1–5 s), op 11 ACK.
 // - Close codes 4004, 4010, 4011, 4012, 4013, 4014 are fatal (no reconnect); 4007 and 4009 need a
 //   new session; anything else resumes when a session exists.
+// - After MAX_RESUME_ATTEMPTS consecutive connections to the resume URL that brought no dispatch, the
+//   resume host is taken as unreachable: GET /gateway/bot is asked at once, and only when it answers
+//   is the session given up for a new one. When it fails too, the network is the problem: the session
+//   is kept and the resume URL is tried again after the backoff.
 // - The token is sent only in IDENTIFY / RESUME and in the Authorization header; no payload is
 //   ever logged.
 import { defaultTimers, delay, errorMessage } from "../util.mjs";
@@ -25,6 +29,7 @@ export const FATAL_CLOSE_CODES = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 const NEW_SESSION_CLOSE_CODES = new Set([4007, 4009]);
 const IDENTIFY_SPACING_MS = 5_000;
 export const HELLO_TIMEOUT_MS = 30_000;
+export const MAX_RESUME_ATTEMPTS = 3;
 // Close codes this client uses itself (3000–4999 are application codes; not 1000/1001, which
 // would end the session on Discord's side).
 const CLOSE_RECONNECT = 4900;
@@ -86,6 +91,7 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
   let ackPending = false;
   let lastIdentifyAt = -Infinity;
   let failures = 0;
+  let resumeAttempts = 0; // connections to the resume URL since the last dispatch
   let connecting = false;
   const status = { state: "stopped", identifies: 0, resumes: 0, lastClose: null };
 
@@ -153,7 +159,11 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
     sessionId = null;
     resumeUrl = null;
     seq = null;
+    resumeAttempts = 0;
   }
+
+  /** The resume URL failed often enough to ask /gateway/bot whether to start a new session. */
+  const resumeExhausted = () => canResume() && resumeAttempts >= MAX_RESUME_ATTEMPTS;
 
   function scheduleReconnect(ms) {
     if (stopped || reconnectTimer !== null) return;
@@ -166,25 +176,45 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
 
   const backoff = () => Math.min(60_000, 1000 * 2 ** Math.min(failures, 6)) * (0.5 + random() * 0.5);
 
+  // Asking /gateway/bot right after the last failed resume (not a backoff later) tells a dead resume
+  // host from a network that was down and may be back by then.
+  const retryDelay = () => (resumeExhausted() ? random() * 1000 : backoff());
+
   async function connect() {
     if (stopped || connecting) return;
     connecting = true;
     try {
-      resuming = canResume();
+      const giveUpSession = resumeExhausted();
+      resuming = canResume() && !giveUpSession;
       let url;
-      if (resuming) url = resumeUrl;
-      else {
+      if (resuming) {
+        resumeAttempts++;
+        url = resumeUrl;
+      } else {
+        // Until /gateway/bot has answered, one more resume is due if this fails.
+        if (giveUpSession) resumeAttempts = MAX_RESUME_ATTEMPTS - 1;
         status.state = "fetching gateway";
-        const info = await discordGet(fetchImpl, token, "/gateway/bot", { timers });
+        // One try when it decides about a session: retrying could outlast the outage it is to detect.
+        const info = await discordGet(fetchImpl, token, "/gateway/bot", { timers, tries: giveUpSession ? 1 : 3 });
         if (stopped) return;
         const limit = info.session_start_limit ?? {};
         if (typeof limit.remaining === "number" && limit.remaining <= 0) {
           const wait = Math.max(1000, Number(limit.reset_after) || 60_000);
-          log.warn("gateway identify limit reached, waiting", { seconds: Math.ceil(wait / 1000) });
           connecting = false;
+          if (giveUpSession) {
+            // No new session can be started now: keep the old one and go on trying to resume it.
+            log.warn("gateway identify limit reached, trying to resume again");
+            failures++;
+            return void scheduleReconnect(backoff());
+          }
+          log.warn("gateway identify limit reached, waiting", { seconds: Math.ceil(wait / 1000) });
           return void scheduleReconnect(wait);
         }
         if (typeof info.url !== "string" || !/^wss:\/\//.test(info.url)) throw new Error("GET /gateway/bot returned no wss URL");
+        if (giveUpSession) {
+          log.warn("gateway session cannot be resumed, starting a new one", { attempts: MAX_RESUME_ATTEMPTS });
+          clearSession();
+        }
         gatewayUrl = info.url;
         url = gatewayUrl;
         const wait = lastIdentifyAt + IDENTIFY_SPACING_MS - now();
@@ -201,7 +231,7 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
         if (socket !== ws || stopped) return;
         log.warn("gateway sent no HELLO, reconnecting", { seconds: HELLO_TIMEOUT_MS / 1000 });
         failures++;
-        abandonSocket(socket, "no hello", backoff());
+        abandonSocket(socket, "no hello", retryDelay());
       }, HELLO_TIMEOUT_MS);
       socket.addEventListener("message", (ev) => onMessage(socket, ev.data));
       socket.addEventListener("close", (ev) => onClose(socket, ev.code));
@@ -216,7 +246,7 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
       }
       failures++;
       log.warn("gateway connect failed", { error: errorMessage(err) });
-      scheduleReconnect(backoff());
+      scheduleReconnect(retryDelay());
     } finally {
       connecting = false;
     }
@@ -237,7 +267,7 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
         const interval = Number(msg.d?.heartbeat_interval);
         if (!(interval > 0)) {
           failures++;
-          return void abandonSocket(socket, "bad hello", backoff());
+          return void abandonSocket(socket, "bad hello", retryDelay());
         }
         clearHeartbeat();
         firstBeatTimer = timers.setTimeout(() => {
@@ -271,6 +301,7 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
         // Discord docs: wait a random 1–5 s before identifying again.
         return void abandonSocket(socket, "invalid session", 1000 + random() * 4000);
       case 0: {
+        resumeAttempts = 0;
         if (typeof msg.s === "number") seq = msg.s;
         if (msg.t === "READY" && msg.d) {
           sessionId = typeof msg.d.session_id === "string" ? msg.d.session_id : null;
@@ -311,7 +342,7 @@ export function createGatewaySession({ token, intents, fetch: fetchImpl = global
     if (NEW_SESSION_CLOSE_CODES.has(code)) clearSession();
     if (code === CLOSE_RECONNECT) return void scheduleReconnect(random() * 1000);
     failures++;
-    scheduleReconnect(backoff());
+    scheduleReconnect(retryDelay());
   }
 
   return {
